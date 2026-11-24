@@ -537,9 +537,9 @@ public final class ShapeRegistry {
 
     /// Picks each name's owner, folds the merged-away declarations' properties into it, applies the queued
     /// [ShapeEdit]s, registers the owner's backing object and the item behind each empty container, binds each
-    /// shape to the materials that generate it, registers fluids and the fluid container mappings, and registers
-    /// the oredict entries. An owned item or block shape is excepted: its mod registers its backing object, oredict
-    /// entries, and container mappings through [#registerShapeWithGame].
+    /// shape to the materials that generate it, registers fluids, the blocks of placeable fluids and the fluid
+    /// container mappings, and registers the oredict entries. An owned item or block shape is excepted: its mod
+    /// registers its backing object, oredict entries, and container mappings through [#registerShapeWithGame].
     ///
     /// Properties merge before the edits drain, as in [MaterialRegistry#resolve], so an edit overrides what any
     /// declaration set. Invoked by MaterialLib's preInit handler after [MaterialRegistry#resolve]; other mods must
@@ -558,6 +558,7 @@ public final class ShapeRegistry {
         registerEmptyContainers();
         bindServedMaterials();
         registerFluids();
+        registerFluidBlocks();
         registerFluidContainers();
         registerOreDictionary();
         resolved = true;
@@ -775,6 +776,17 @@ public final class ShapeRegistry {
                 if (registered != null) fluidMaterials.putIfAbsent(registered, new FluidMaterialInfo(fluid, material));
             }
         }
+    }
+
+    private void registerFluidBlocks() {
+        int count = 0;
+        for (ShapeFluid fluid : fluidShapes) {
+            fluid.registerBlocks();
+            for (Material material : fluid.getServedMaterials()) {
+                if (fluid.block(material) != null) count++;
+            }
+        }
+        MaterialLib.LOG.info("Registered {} placeable fluid blocks", count);
     }
 
     /// Logs where a fluid shape that lost the election for `canonical`'s name would have named or configured its

@@ -90,12 +90,14 @@ public class ShapeFluidInContainer extends ShapeItem {
     }
 
     /// Registers this shape's container mapping for every served material whose `fluid` is bound. A material served
-    /// by a fluid override registers once the override binds; see [#registerContainer].
+    /// by a fluid override registers once the override binds; see [#registerContainer]. A placing container also gets
+    /// the fluid container dispenser behavior.
     void registerContainers(ShapeFluid fluid) {
         if (getProperty(StandardProperties.PLACES_FLUID) && !placesFluid()) {
             MaterialLib.LOG.warn("Fluid container {} holds {} mB, not one bucket; it will not place its fluid", this,
                 volume);
         }
+        if (placesFluid()) FluidContainerDispenseBehavior.registerFor(this);
         for (Material material : getServedMaterials()) {
             if (fluid.fluid(material) != null) registerContainer(fluid, material);
         }
@@ -117,7 +119,7 @@ public class ShapeFluidInContainer extends ShapeItem {
     }
 
     /// A fresh stack of the item left after draining, or null for a container consumed on drain.
-    private ItemStack emptyStack() {
+    ItemStack emptyStack() {
         return emptyContainer != null ? emptyContainer.resolve() : null;
     }
 

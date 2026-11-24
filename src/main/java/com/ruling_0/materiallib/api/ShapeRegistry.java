@@ -789,9 +789,9 @@ public final class ShapeRegistry {
         MaterialLib.LOG.info("Registered {} placeable fluid blocks", count);
     }
 
-    /// Logs where a fluid shape that lost the election for `canonical`'s name would have named or configured its
-    /// fluids differently. Namer output is per material, so divergence is only checkable once served materials are
-    /// bound, not while unification resolves.
+    /// Logs where a fluid shape that lost the election for `canonical`'s name would have named, configured or chosen
+    /// block kinds for its fluids differently, or configured their blocks differently. Namer output is per material, so
+    /// divergence is only checkable once served materials are bound, not while unification resolves.
     private void logCandidateDivergence(ShapeFluid canonical) {
         for (Shape candidate : unification.candidatesOf(canonical)) {
             if (candidate != canonical && candidate instanceof ShapeFluid candidateFluid) {

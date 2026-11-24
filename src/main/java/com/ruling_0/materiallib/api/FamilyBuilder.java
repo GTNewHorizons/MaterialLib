@@ -34,6 +34,12 @@ public final class FamilyBuilder {
         return setProperty(StandardProperties.TINT, tint);
     }
 
+    /// As [MaterialBuilder#setPlaceable], for all members that do not set their own.
+    public FamilyBuilder setPlaceable(Shape fluid, boolean placeable) {
+        FluidPlacement.requireFluidShape(fluid);
+        return setProperty(FluidPlacement.placeableProperty(fluid.getName()), placeable);
+    }
+
     /// Sets [StandardProperties#FALLBACK_TEXTURE_SETS] for all members that do not set their own.
     public FamilyBuilder setFallbackTextureSets(TextureSet... sets) {
         return setProperty(StandardProperties.FALLBACK_TEXTURE_SETS, List.of(sets));

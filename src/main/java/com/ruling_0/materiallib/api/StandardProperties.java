@@ -88,9 +88,10 @@ public final class StandardProperties {
     /// How a placed fluid flows, read from a fluid shape. Defaults to [FluidFlow#DEFAULT].
     public static final Property<FluidFlow> FLUID_FLOW = Property.of(MaterialLib.MODID, "fluidFlow", FluidFlow.DEFAULT);
 
-    /// Read from a fluid-in-container shape: whether the container places the fluid of a material marked placeable
-    /// (see [MaterialBuilder#setPlaceable]), and whether the shape's empty container picks a source block back up.
-    /// Only a container holding exactly one bucket places.
+    /// Read from a fluid-in-container shape: whether the container places the fluid of a material marked placeable (see
+    /// [MaterialBuilder#setPlaceable]). A placing container's empty container picks a source block back up when it is a
+    /// vanilla bucket or an empty container item from [MaterialLibAPI#registerEmptyContainer]. Only a container holding
+    /// exactly one bucket places.
     public static final Property<Boolean> PLACES_FLUID = Property.of(MaterialLib.MODID, "placesFluid", false);
 
     /// Whether the material's icon layers draw full-bright on a block shape that sets [#EMISSIVE_LAYERS]. Every other

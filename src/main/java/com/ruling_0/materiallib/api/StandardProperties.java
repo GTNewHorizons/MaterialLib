@@ -85,6 +85,9 @@ public final class StandardProperties {
     /// [#TINT]. The fluid's own rendering (see [ShapeFluid]) never consults this property.
     public static final Property<Integer> CELL_TINT = Property.of(MaterialLib.MODID, "cellTint");
 
+    /// How a placed fluid flows, read from a fluid shape. Defaults to [FluidFlow#DEFAULT].
+    public static final Property<FluidFlow> FLUID_FLOW = Property.of(MaterialLib.MODID, "fluidFlow", FluidFlow.DEFAULT);
+
     /// Whether the material's icon layers draw full-bright on a block shape that sets [#EMISSIVE_LAYERS]. Every other
     /// shape ignores it. With MaterialLib's `renderEmissiveLayers` option off, these layers are not drawn at all.
     public static final Property<Boolean> EMISSIVE = Property.of(MaterialLib.MODID, "emissive", false);

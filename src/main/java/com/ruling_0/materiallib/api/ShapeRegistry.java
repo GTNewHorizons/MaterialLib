@@ -16,6 +16,7 @@ import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemStack;
 
 import net.minecraftforge.fluids.Fluid;
+import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.oredict.OreDictionary;
 
@@ -246,23 +247,26 @@ public final class ShapeRegistry {
         return stack;
     }
 
-    /// Binds every fluid override to the fluid its mod registered, and registers that fluid in the containers of its
-    /// shape. Throws [IllegalStateException] for a name matching no fluid. Invoked once by MaterialLib's init handler;
-    /// other mods must not call this.
+    /// Binds every fluid override not yet bound by a lookup. Throws [IllegalStateException] for a name matching no
+    /// fluid. Invoked once by MaterialLib's init handler; other mods must not call this.
     public void bindFluidOverrides() {
         requireResolved("bind fluid overrides");
         for (Map.Entry<ShapeFluid, Map<Material, ShapeOverride.NamedFluid>> shapeEntry : fluidOverrides.entrySet()) {
             ShapeFluid shape = shapeEntry.getKey();
             for (Map.Entry<Material, ShapeOverride.NamedFluid> entry : shapeEntry.getValue().entrySet()) {
-                Material material = entry.getKey();
-                Fluid fluid = entry.getValue().fluid();
-                shape.bindOverride(material, fluid);
-                fluidMaterials.putIfAbsent(fluid, new FluidMaterialInfo(shape, material));
-                for (ShapeFluidInContainer container : containerShapes) {
-                    if (unification.canonical(container.getFluidShape()) == shape && container.serves(material)) {
-                        container.registerContainer(shape, material);
-                    }
-                }
+                if (shape.fluid(entry.getKey()) == null) bindFluidOverride(shape, entry.getKey(), entry.getValue());
+            }
+        }
+    }
+
+    /// Serves `material` in `shape` with the fluid `override` names, and registers it in the containers of `shape`.
+    private void bindFluidOverride(ShapeFluid shape, Material material, ShapeOverride.NamedFluid override) {
+        Fluid fluid = override.fluid();
+        shape.bindOverride(material, fluid);
+        fluidMaterials.putIfAbsent(fluid, new FluidMaterialInfo(shape, material));
+        for (ShapeFluidInContainer container : containerShapes) {
+            if (unification.canonical(container.getFluidShape()) == shape && container.serves(material)) {
+                container.registerContainer(shape, material);
             }
         }
     }
@@ -488,14 +492,17 @@ public final class ShapeRegistry {
         return fluid.fluidStack(material, amount);
     }
 
-    /// Rejects a pair whose fluid override has not bound yet.
+    /// Binds a pair's fluid override on first lookup, once its mod has registered the fluid. Rejects the lookup
+    /// before that.
     private void requireBound(ShapeFluid fluid, Material material) {
         ShapeOverride.NamedFluid override = fluidOverrides.getOrDefault(fluid, Map.of()).get(material);
-        if (override != null && fluid.fluid(material) == null) {
+        if (override == null || fluid.fluid(material) != null) return;
+        if (FluidRegistry.getFluid(override.fluidName()) == null) {
             throw new IllegalStateException(
                 material.getKey() + " in " + fluid + " is served by fluid override " + override.describe() +
-                    ", which binds at MaterialLib's init");
+                    ", whose fluid is not registered yet");
         }
+        bindFluidOverride(fluid, material, override);
     }
 
     /// Rejects a material that does not generate a shape.

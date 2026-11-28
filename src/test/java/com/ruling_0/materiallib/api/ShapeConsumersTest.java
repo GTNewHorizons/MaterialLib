@@ -13,11 +13,9 @@ import org.junit.jupiter.api.Test;
 class ShapeConsumersTest {
 
     private final ShapeConsumers consumers = new ShapeConsumers();
-    private final MaterialRegistry registry = new MaterialRegistry();
-    private final TextureSet texture = TextureSet.of("testmod", "shiny");
 
     private Material material(String name) {
-        return registry.newMaterial("testmod", name, texture).build();
+        return TestMaterials.resolved("testmod", name);
     }
 
     private static TestShape shape(String name, Material... materials) {
@@ -28,8 +26,9 @@ class ShapeConsumersTest {
 
     @Test
     void consumersRunInRegistrationOrderAndMaterialsInBoundOrder() {
-        Material iron = material("Iron");
-        Material gold = material("Gold");
+        Material[] materials = TestMaterials.resolvedAll("testmod", "Iron", "Gold");
+        Material iron = materials[0];
+        Material gold = materials[1];
         TestShape gear = shape("gear", iron, gold);
         TestShape plate = shape("plate", gold);
 
@@ -78,8 +77,9 @@ class ShapeConsumersTest {
 
     @Test
     void aThrowingConsumerFailsNamingTheModidShapeAndMaterialAndAbortsDispatch() {
-        Material iron = material("Iron");
-        Material gold = material("Gold");
+        Material[] materials = TestMaterials.resolvedAll("testmod", "Iron", "Gold");
+        Material iron = materials[0];
+        Material gold = materials[1];
         TestShape gear = shape("gear", iron, gold);
         RuntimeException boom = new RuntimeException("boom");
         List<String> calls = new ArrayList<>();

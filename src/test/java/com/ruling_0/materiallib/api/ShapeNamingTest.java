@@ -13,13 +13,12 @@ class ShapeNamingTest {
     private final TextureSet texture = TextureSet.of("examplemod", "shiny");
 
     private Material material(String modid, String name) {
-        return registry.newMaterial(modid, name, texture).build();
+        return TestMaterials.resolved(modid, name);
     }
 
     @Test
     void materialNameKeyIsModidAndName() {
         Material iron = material("examplemod", "TestIron");
-        registry.resolve();
 
         assertEquals("material.examplemod.TestIron", ShapeNaming.materialNameKey(iron));
     }

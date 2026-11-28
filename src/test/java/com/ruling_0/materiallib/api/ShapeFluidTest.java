@@ -64,6 +64,17 @@ class ShapeFluidTest {
     }
 
     @Test
+    void aShippedOverrideIsFlaggedUntintedWithoutResolvingIcons() {
+        Material iron = registry.newMaterial("examplemod", "TestIron", texture)
+            .build();
+        registry.resolve();
+        ShapeFluid molten = new ShapeFluid("examplemod", "molten");
+
+        molten.noteShippedOverride(iron, path -> path.equals("materiallib:mloverrides/TestIron/molten"));
+        assertTrue(molten.hasOverrideIcon(iron));
+    }
+
+    @Test
     void namerDivergenceIsDetectedPerServedMaterial() {
         Material iron = registry.newMaterial("examplemod", "TestIron", texture).build();
         ShapeFluid canonical = new ShapeFluid("examplemod", "molten");

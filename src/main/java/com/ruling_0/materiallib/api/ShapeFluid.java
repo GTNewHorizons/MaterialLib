@@ -163,7 +163,21 @@ public class ShapeFluid implements ServedShape {
             }
             String fluidName = FluidNaming.validate(fluidName(material), this, material, usedFluidNames);
             fluidsByIndex.put(material.getIndex(), registerOrReuse(fluidName, material));
+            noteShippedOverride(material, ShapeFluid::isShippedBlockTexture);
         }
+    }
+
+    /// Flags `material`'s fluid untinted when a mod jar ships its override texture, so the server reports the same
+    /// fill tint as the client before any icon binds. `exists` decides whether an icon path names a shipped file.
+    void noteShippedOverride(Material material, Predicate<String> exists) {
+        if (exists.test(ShapeIcons.overridePath(material, name))) overrideIcons.add(material);
+    }
+
+    private static boolean isShippedBlockTexture(String path) {
+        int colon = path.indexOf(':');
+        String resource = "assets/" + path.substring(0, colon) + "/textures/blocks/" + path.substring(colon + 1) +
+            ".png";
+        return ShapeFluid.class.getClassLoader().getResource(resource) != null;
     }
 
     /// Serves `material` with another mod's `fluid`, bound from a fluid override.

@@ -33,8 +33,10 @@ import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 /// texture set, and lang key. A reference to a non-owning declaration reads through to the unified material.
 ///
 /// A shape override ([MaterialBuilder#addShapeOverride(Shape, net.minecraft.item.Item)]) serves one shape of the
-/// material with a foreign item instead of one MaterialLib mints. A [MaterialEdit] override wins over every
-/// declaration. Otherwise the owner's override applies. A non-owning declaration's override applies only to a shape
+/// material with a foreign item instead of one MaterialLib mints, and a fluid override
+/// ([MaterialBuilder#addFluidOverride]) serves a fluid shape with another mod's fluid. A [MaterialEdit] override wins
+/// over every declaration. Otherwise the owner's override applies. A non-owning declaration's override applies only to
+/// a shape
 /// that declaration generates and the owner's declaration does not. Among several, the alphabetically-first modid
 /// wins. An override for a shape the unified material does not generate is ignored.
 public final class Material {

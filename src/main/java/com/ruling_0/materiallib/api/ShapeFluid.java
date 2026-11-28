@@ -1,6 +1,7 @@
 package com.ruling_0.materiallib.api;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
 
@@ -150,13 +151,24 @@ public class ShapeFluid implements ServedShape {
     }
 
     /// Registers one Forge fluid per served material, validating and reserving each material's fluid name against
-    /// `usedFluidNames`, shared across every fluid shape resolving this session.
-    void registerFluids(Set<String> usedFluidNames) {
+    /// `usedFluidNames`, shared across every fluid shape resolving this session. A material in `overridden` reserves
+    /// its override's fluid name and registers nothing; see [#bindOverride].
+    void registerFluids(Set<String> usedFluidNames, Map<Material, ShapeOverride.NamedFluid> overridden) {
         fluidsByIndex.clear();
         for (Material material : served.get()) {
+            ShapeOverride.NamedFluid override = overridden.get(material);
+            if (override != null) {
+                usedFluidNames.add(override.fluidName());
+                continue;
+            }
             String fluidName = FluidNaming.validate(fluidName(material), this, material, usedFluidNames);
             fluidsByIndex.put(material.getIndex(), registerOrReuse(fluidName, material));
         }
+    }
+
+    /// Serves `material` with another mod's `fluid`, bound from a fluid override.
+    void bindOverride(Material material, Fluid fluid) {
+        fluidsByIndex.put(material.getIndex(), fluid);
     }
 
     /// Registers a newly created [MaterialFluid] under `fluidName` and configures it, or -- if that name is already

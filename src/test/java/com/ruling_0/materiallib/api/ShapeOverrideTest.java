@@ -68,6 +68,16 @@ class ShapeOverrideTest {
         assertNull(chosen("amod", "Iron", modid -> !modid.equals("ownermod")));
     }
 
+    @Test
+    void aFluidOverrideNamingAnAbsentModIsTreatedAsUndeclared() {
+        registry.newMaterial("amod", "Biomass", texture).generateShape(ingot)
+            .addFluidOverride(ingot, "Forestry", "biomass").build();
+        registry.resolve();
+
+        assertEquals("Forestry:biomass", chosen("amod", "Biomass", ALL_LOADED));
+        assertNull(chosen("amod", "Biomass", modid -> !"Forestry".equals(modid)));
+    }
+
     private String chosen(String modid, String name, Predicate<String> modLoaded) {
         ShapeOverride override = registry.getMaterial(modid, name)
             .chooseOverride(ingot, UnaryOperator.identity(), modLoaded);

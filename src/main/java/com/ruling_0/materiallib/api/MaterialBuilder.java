@@ -140,6 +140,17 @@ public final class MaterialBuilder {
         return addShapeOverride(shape, new ShapeOverride.Named(itemModid, itemName, meta));
     }
 
+    /// Serves this material's `fluidShape` with another mod's fluid registered under `fluidName`, instead of a fluid
+    /// MaterialLib registers. MaterialLib leaves the name free for that mod and binds the fluid at MaterialLib's init.
+    /// [MaterialLibAPI#getFluid] and the shape's fluid containers serve it from then on. The override is ignored when
+    /// `fluidModid` is not loaded. [Material] documents which override survives when several mods declare the
+    /// material.
+    public MaterialBuilder addFluidOverride(Shape fluidShape, String fluidModid, String fluidName) {
+        Names.validate("override fluid modid", fluidModid);
+        if (fluidName == null || fluidName.isEmpty()) throw new IllegalArgumentException("fluidName must not be empty");
+        return addShapeOverride(fluidShape, new ShapeOverride.NamedFluid(fluidModid, fluidName));
+    }
+
     private MaterialBuilder addShapeOverride(Shape shape, ShapeOverride override) {
         Names.validate(shape);
         shapeOverrides.put(shape, override);

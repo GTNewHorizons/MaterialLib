@@ -61,6 +61,7 @@ public final class ShapeRegistry {
     private Map<String, String> assignedOwners = new LinkedHashMap<>();
     private final PendingOps pendingOps = new PendingOps();
     private final Map<BackedShape, Map<Material, ShapeOverride>> overrides = new Reference2ObjectLinkedOpenHashMap<>();
+    private final Map<ShapeFluid, Map<Material, ShapeOverride.NamedFluid>> fluidOverrides = new Reference2ObjectLinkedOpenHashMap<>();
     private volatile OverrideSubstitutions overrideSubstitutions;
     private final Map<Fluid, FluidMaterialInfo> fluidMaterials = new Reference2ObjectOpenHashMap<>();
     private volatile Map<Item, Int2ObjectMap<StackMaterialInfo>> overrideItems;
@@ -243,6 +244,27 @@ public final class ShapeRegistry {
         ItemStack stack = override.resolve();
         stack.stackSize = amount;
         return stack;
+    }
+
+    /// Binds every fluid override to the fluid its mod registered, and registers that fluid in the containers of its
+    /// shape. Throws [IllegalStateException] for a name matching no fluid. Invoked once by MaterialLib's init handler;
+    /// other mods must not call this.
+    public void bindFluidOverrides() {
+        requireResolved("bind fluid overrides");
+        for (Map.Entry<ShapeFluid, Map<Material, ShapeOverride.NamedFluid>> shapeEntry : fluidOverrides.entrySet()) {
+            ShapeFluid shape = shapeEntry.getKey();
+            for (Map.Entry<Material, ShapeOverride.NamedFluid> entry : shapeEntry.getValue().entrySet()) {
+                Material material = entry.getKey();
+                Fluid fluid = entry.getValue().fluid();
+                shape.bindOverride(material, fluid);
+                fluidMaterials.putIfAbsent(fluid, new FluidMaterialInfo(shape, material));
+                for (ShapeFluidInContainer container : containerShapes) {
+                    if (unification.canonical(container.getFluidShape()) == shape && container.serves(material)) {
+                        container.registerContainer(shape, material);
+                    }
+                }
+            }
+        }
     }
 
     /// Binds every override naming another mod's item and registers it in the oredict. Throws [IllegalStateException]
@@ -448,6 +470,7 @@ public final class ShapeRegistry {
         if (!(canonical instanceof ShapeFluid fluid)) {
             throw new IllegalArgumentException(canonical + " is not a fluid shape");
         }
+        requireBound(fluid, material);
         return fluid.fluid(material);
     }
 
@@ -461,7 +484,18 @@ public final class ShapeRegistry {
             throw new IllegalArgumentException(canonical + " is not a fluid shape");
         }
         requireServes(fluid, material);
+        requireBound(fluid, material);
         return fluid.fluidStack(material, amount);
+    }
+
+    /// Rejects a pair whose fluid override has not bound yet.
+    private void requireBound(ShapeFluid fluid, Material material) {
+        ShapeOverride.NamedFluid override = fluidOverrides.getOrDefault(fluid, Map.of()).get(material);
+        if (override != null && fluid.fluid(material) == null) {
+            throw new IllegalStateException(
+                material.getKey() + " in " + fluid + " is served by fluid override " + override.describe() +
+                    ", which binds at MaterialLib's init");
+        }
     }
 
     /// Rejects a material that does not generate a shape.
@@ -610,6 +644,19 @@ public final class ShapeRegistry {
                 if (override == null) {
                     materials.add(material);
                 }
+                else if (override instanceof ShapeOverride.NamedFluid fluidOverride) {
+                    if (canonical instanceof ShapeFluid fluid) {
+                        fluidOverrides.computeIfAbsent(fluid, key -> new Reference2ObjectLinkedOpenHashMap<>())
+                            .put(material, fluidOverride);
+                    }
+                    else {
+                        MaterialLib.LOG.warn(
+                            "Ignoring the fluid override of {} in {}: only fluid shapes take a fluid override",
+                            material.getKey(),
+                            canonical);
+                    }
+                    materials.add(material);
+                }
                 else if (isOverridable(canonical)) {
                     overrides.computeIfAbsent((BackedShape) canonical, key -> new Reference2ObjectLinkedOpenHashMap<>())
                         .put(material, override);
@@ -660,9 +707,10 @@ public final class ShapeRegistry {
         Set<String> usedFluidNames = new ObjectOpenHashSet<>();
         for (ShapeFluid fluid : fluidShapes) {
             logCandidateDivergence(fluid);
-            fluid.registerFluids(usedFluidNames);
+            fluid.registerFluids(usedFluidNames, fluidOverrides.getOrDefault(fluid, Map.of()));
             for (Material material : fluid.getServedMaterials()) {
-                fluidMaterials.putIfAbsent(fluid.fluid(material), new FluidMaterialInfo(fluid, material));
+                Fluid registered = fluid.fluid(material);
+                if (registered != null) fluidMaterials.putIfAbsent(registered, new FluidMaterialInfo(fluid, material));
             }
         }
     }

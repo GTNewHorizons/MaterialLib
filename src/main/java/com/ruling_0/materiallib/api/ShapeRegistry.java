@@ -445,19 +445,25 @@ public final class ShapeRegistry {
         return items;
     }
 
-    /// The overrides serving `material`'s shapes as sorted ';'-joined `shape=item` pairs, or empty before shapes
-    /// resolve.
+    /// The item, block and fluid overrides serving `material`'s shapes as sorted ';'-joined `shape=override` pairs, or
+    /// empty before shapes resolve.
     String describeOverrides(Material material) {
         if (!resolved) return "";
         Material canonical = material.canonical();
         List<String> pairs = new ObjectArrayList<>();
         forEachOverride((shape, overridden, override) -> {
-            if (overridden == canonical) {
-                pairs.add(Names.key(shape.getModId(), shape.getName()) + "=" + override.describe());
-            }
+            if (overridden == canonical) pairs.add(describePair(shape, override));
+        });
+        fluidOverrides.forEach((shape, byMaterial) -> {
+            ShapeOverride override = byMaterial.get(canonical);
+            if (override != null) pairs.add(describePair(shape, override));
         });
         pairs.sort(null);
         return String.join(";", pairs);
+    }
+
+    private static String describePair(Shape shape, ShapeOverride override) {
+        return Names.key(shape.getModId(), shape.getName()) + "=" + override.describe();
     }
 
     /// The fluid shape and material `fluid` serves, or null when it serves none.

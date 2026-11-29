@@ -15,23 +15,27 @@ import cpw.mods.fml.common.registry.GameRegistry;
 /// [MaterialBuilder#addShapeOverride(Shape, Item)] and its overloads, or the foreign fluid serving a fluid shape,
 /// declared through [MaterialBuilder#addFluidOverride].
 ///
-/// An item or block passed as an object is held as an [Eager] stack. One named by registry name is held as [Named] and
-/// binds at MaterialLib's init. A [NamedFluid] binds on the pair's first lookup once its fluid is registered, or at
-/// MaterialLib's init.
+/// An item or block override is an [ItemOverride]: held as an [Eager] stack when passed as an object, or as [Named]
+/// when named by registry name, binding at MaterialLib's init. A fluid override is a [NamedFluid], binding on the
+/// pair's first lookup once its fluid is registered, or at MaterialLib's init.
 sealed interface ShapeOverride {
 
     /// Whether the override's mod is present this session.
     boolean isAvailable(Predicate<String> modLoaded);
 
-    /// The item stack with size 1, a fresh copy each call. Throws [IllegalStateException] for a [Named] override whose
-    /// name matches no registered item or block.
-    ItemStack resolve();
-
     /// The stable identity of the override: `modid:name:meta` for an item, `modid:fluidName` for a fluid.
     String describe();
 
+    /// An override serving a pair with an item or a block's item form.
+    sealed interface ItemOverride extends ShapeOverride {
+
+        /// The item stack with size 1, a fresh copy each call. Throws [IllegalStateException] for a [Named] override
+        /// whose name matches no registered item or block.
+        ItemStack itemStack();
+    }
+
     /// An item stack already known.
-    record Eager(ItemStack stack) implements ShapeOverride {
+    record Eager(ItemStack stack) implements ItemOverride {
 
         public Eager {
             stack = stack.copy();
@@ -44,7 +48,7 @@ sealed interface ShapeOverride {
         }
 
         @Override
-        public ItemStack resolve() {
+        public ItemStack itemStack() {
             return stack.copy();
         }
 
@@ -55,7 +59,7 @@ sealed interface ShapeOverride {
     }
 
     /// An item or block named by its registry name, looked up on first use and then kept.
-    final class Named implements ShapeOverride {
+    final class Named implements ItemOverride {
 
         private final String modid;
         private final String itemName;
@@ -74,7 +78,7 @@ sealed interface ShapeOverride {
         }
 
         @Override
-        public ItemStack resolve() {
+        public ItemStack itemStack() {
             if (stack == null) {
                 Item item = GameRegistry.findItem(modid, itemName);
                 if (item == null) {
@@ -102,12 +106,6 @@ sealed interface ShapeOverride {
         @Override
         public boolean isAvailable(Predicate<String> modLoaded) {
             return modLoaded.test(modid);
-        }
-
-        /// Throws [UnsupportedOperationException]: a fluid override serves no item.
-        @Override
-        public ItemStack resolve() {
-            throw new UnsupportedOperationException("Fluid override " + describe() + " serves no item");
         }
 
         @Override

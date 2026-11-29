@@ -62,7 +62,7 @@ public final class ShapeRegistry {
     private Map<String, String> persistedOwners = new LinkedHashMap<>();
     private Map<String, String> assignedOwners = new LinkedHashMap<>();
     private final PendingOps pendingOps = new PendingOps();
-    private final Map<BackedShape, Map<Material, ShapeOverride>> overrides = new Reference2ObjectLinkedOpenHashMap<>();
+    private final Map<BackedShape, Map<Material, ShapeOverride.ItemOverride>> overrides = new Reference2ObjectLinkedOpenHashMap<>();
     private final Map<ShapeFluid, Map<Material, ShapeOverride.NamedFluid>> fluidOverrides = new Reference2ObjectLinkedOpenHashMap<>();
     private volatile OverrideSubstitutions overrideSubstitutions;
     private final Map<Fluid, FluidMaterialInfo> fluidMaterials = new Reference2ObjectOpenHashMap<>();
@@ -240,10 +240,10 @@ public final class ShapeRegistry {
     /// The overriding stack of `material` in the canonical `shape` with size `amount`, or null when MaterialLib mints
     /// the pair.
     ItemStack overrideStack(Material material, BackedShape shape, int amount) {
-        Map<Material, ShapeOverride> byMaterial = overrides.get(shape);
-        ShapeOverride override = byMaterial == null ? null : byMaterial.get(material);
+        Map<Material, ShapeOverride.ItemOverride> byMaterial = overrides.get(shape);
+        ShapeOverride.ItemOverride override = byMaterial == null ? null : byMaterial.get(material);
         if (override == null) return null;
-        ItemStack stack = override.resolve();
+        ItemStack stack = override.itemStack();
         stack.stackSize = amount;
         return stack;
     }
@@ -277,7 +277,7 @@ public final class ShapeRegistry {
     public void bindNamedOverrides() {
         requireResolved("bind shape overrides");
         forEachOverride((shape, material, override) -> {
-            if (override instanceof ShapeOverride.Named) registerOreDictionary(shape, material, override.resolve());
+            if (override instanceof ShapeOverride.Named) registerOreDictionary(shape, material, override.itemStack());
         });
         namedOverridesBound = true;
         overrideItems = null;
@@ -312,8 +312,8 @@ public final class ShapeRegistry {
     }
 
     private void forEachOverride(OverrideVisitor visitor) {
-        for (Map.Entry<BackedShape, Map<Material, ShapeOverride>> shapeEntry : overrides.entrySet()) {
-            for (Map.Entry<Material, ShapeOverride> entry : shapeEntry.getValue().entrySet()) {
+        for (Map.Entry<BackedShape, Map<Material, ShapeOverride.ItemOverride>> shapeEntry : overrides.entrySet()) {
+            for (Map.Entry<Material, ShapeOverride.ItemOverride> entry : shapeEntry.getValue().entrySet()) {
                 visitor.visit(shapeEntry.getKey(), entry.getKey(), entry.getValue());
             }
         }
@@ -321,7 +321,7 @@ public final class ShapeRegistry {
 
     private interface OverrideVisitor {
 
-        void visit(BackedShape shape, Material material, ShapeOverride override);
+        void visit(BackedShape shape, Material material, ShapeOverride.ItemOverride override);
     }
 
     /// The itemstack of `material` in the given variant of `shape`, with the given stack size. The shape must be
@@ -435,7 +435,7 @@ public final class ShapeRegistry {
             boolean includeNamed = namedOverridesBound;
             forEachOverride((shape, material, override) -> {
                 if (override instanceof ShapeOverride.Named && !includeNamed) return;
-                ItemStack stack = override.resolve();
+                ItemStack stack = override.itemStack();
                 built.computeIfAbsent(stack.getItem(), item -> new Int2ObjectOpenHashMap<>())
                     .putIfAbsent(stack.getItemDamage(), new StackMaterialInfo(shape, null, material));
             });
@@ -671,9 +671,9 @@ public final class ShapeRegistry {
                     }
                     materials.add(material);
                 }
-                else if (isOverridable(canonical)) {
+                else if (override instanceof ShapeOverride.ItemOverride itemOverride && isOverridable(canonical)) {
                     overrides.computeIfAbsent((BackedShape) canonical, key -> new Reference2ObjectLinkedOpenHashMap<>())
-                        .put(material, override);
+                        .put(material, itemOverride);
                 }
                 else {
                     MaterialLib.LOG.warn(
@@ -704,7 +704,7 @@ public final class ShapeRegistry {
 
     /// The materials generating `shape` in index order, including pairs a shape override serves.
     private Material[] generatingMaterials(ServedShape shape) {
-        Map<Material, ShapeOverride> overridden = overrides.get(shape);
+        Map<Material, ShapeOverride.ItemOverride> overridden = overrides.get(shape);
         if (overridden == null) return shape.getServedMaterials();
         List<Material> materials = new ObjectArrayList<>(shape.getServedMaterials());
         materials.addAll(overridden.keySet());
@@ -771,7 +771,7 @@ public final class ShapeRegistry {
             }
         }
         forEachOverride((shape, material, override) -> {
-            if (override instanceof ShapeOverride.Eager) registerOreDictionary(shape, material, override.resolve());
+            if (override instanceof ShapeOverride.Eager) registerOreDictionary(shape, material, override.itemStack());
         });
     }
 

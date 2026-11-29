@@ -29,12 +29,12 @@ public final class OverrideSubstitutions {
     private final Map<String, ItemStack> stacksByName = new Object2ObjectOpenHashMap<>();
     private final Long2LongOpenHashMap blocks = new Long2LongOpenHashMap();
 
-    OverrideSubstitutions(Map<BackedShape, Map<Material, ShapeOverride>> overrides) {
+    OverrideSubstitutions(Map<BackedShape, Map<Material, ShapeOverride.ItemOverride>> overrides) {
         blocks.defaultReturnValue(NONE);
-        for (Map.Entry<BackedShape, Map<Material, ShapeOverride>> shapeEntry : overrides.entrySet()) {
-            for (Map.Entry<Material, ShapeOverride> entry : shapeEntry.getValue().entrySet()) {
+        for (Map.Entry<BackedShape, Map<Material, ShapeOverride.ItemOverride>> shapeEntry : overrides.entrySet()) {
+            for (Map.Entry<Material, ShapeOverride.ItemOverride> entry : shapeEntry.getValue().entrySet()) {
                 int index = entry.getKey().getIndex();
-                ItemStack target = entry.getValue().resolve();
+                ItemStack target = entry.getValue().itemStack();
                 Item shapeItem = shapeEntry.getKey() instanceof ShapeBlock block ? Item.getItemFromBlock(block) :
                     (Item) shapeEntry.getKey();
                 stacksById.put(pack(Item.getIdFromItem(shapeItem), index), target);

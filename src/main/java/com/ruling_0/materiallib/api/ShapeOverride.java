@@ -16,17 +16,18 @@ import cpw.mods.fml.common.registry.GameRegistry;
 /// declared through [MaterialBuilder#addFluidOverride].
 ///
 /// An item or block passed as an object is held as an [Eager] stack. One named by registry name is held as [Named] and
-/// binds at MaterialLib's init, as does a [NamedFluid].
+/// binds at MaterialLib's init. A [NamedFluid] binds on the pair's first lookup once its fluid is registered, or at
+/// MaterialLib's init.
 sealed interface ShapeOverride {
 
-    /// Whether the item's mod is present this session.
+    /// Whether the override's mod is present this session.
     boolean isAvailable(Predicate<String> modLoaded);
 
     /// The item stack with size 1, a fresh copy each call. Throws [IllegalStateException] for a [Named] override whose
     /// name matches no registered item or block.
     ItemStack resolve();
 
-    /// The stable `modid:name:meta` identity of the item.
+    /// The stable identity of the override: `modid:name:meta` for an item, `modid:fluidName` for a fluid.
     String describe();
 
     /// An item stack already known.

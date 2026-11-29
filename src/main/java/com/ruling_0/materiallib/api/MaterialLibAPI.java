@@ -176,14 +176,15 @@ public final class MaterialLibAPI {
         return ShapeText.displayName(shape, material);
     }
 
-    /// The Forge fluid MaterialLib registered for `material` in `shape`, or null when the material does not
-    /// generate that fluid shape. `shape` must still be a fluid shape.
+    /// The Forge fluid serving `material` in `shape`, or null when the material does not generate that fluid shape.
+    /// `shape` must still be a fluid shape. For a pair served by a fluid override, returns the other mod's fluid and
+    /// throws [IllegalStateException] before that fluid is registered.
     public static Fluid getFluid(Material material, Shape shape) {
         return ShapeRegistry.instance().getFluid(material, shape);
     }
 
-    /// The fluid stack of `material` in `shape`, with the given volume in millibuckets. The shape must be a fluid
-    /// shape that the material generates.
+    /// The fluid stack of `material` in `shape`, with the given volume in millibuckets. The shape must be a fluid shape
+    /// that the material generates. A fluid override applies as for [#getFluid].
     public static FluidStack getFluidStack(Material material, Shape shape, int amount) {
         return ShapeRegistry.instance().getFluidStack(material, shape, amount);
     }

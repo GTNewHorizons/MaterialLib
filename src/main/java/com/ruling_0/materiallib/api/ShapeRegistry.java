@@ -35,8 +35,9 @@ import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
 /// Holds the item, block, or fluid backing every [Shape] and finishes their setup once the material registry has
 /// resolved.
 ///
-/// A pair served by a shape override (see [Material]) keeps the shape in [Material#getShapes] but is not among the
-/// shape's served materials. [#getStack] returns the overriding item, and shape consumers still receive the pair.
+/// A pair served by an item or block override (see [Material]) keeps the shape in [Material#getShapes] but is not among
+/// the shape's served materials. [#getStack] returns the overriding item, and shape consumers still receive the pair. A
+/// pair served by a fluid override stays among the served materials, and [#getFluid] returns the other mod's fluid.
 public final class ShapeRegistry {
 
     private static final ShapeRegistry INSTANCE = new ShapeRegistry();

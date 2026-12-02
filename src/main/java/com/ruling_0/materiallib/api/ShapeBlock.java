@@ -333,10 +333,10 @@ public class ShapeBlock extends Block implements BackedShape {
         return icons.layerColor(material, layer);
     }
 
-    /// Whether `material`'s icon stack carries its own colors; see [ShapeItem#drawsUncolored].
+    /// Whether `material`'s icon stack carries its own colors; see [ShapeItem#drawsUntinted].
     @SideOnly(Side.CLIENT)
-    public boolean drawsUncolored(Material material) {
-        return icons.drawsUncolored(material.getIndex());
+    public boolean drawsUntinted(Material material) {
+        return icons.drawsUntinted(material.getIndex());
     }
 
     @Override
@@ -366,11 +366,11 @@ public class ShapeBlock extends Block implements BackedShape {
     /// The RGB tint of the material at the given metadata, or white when the metadata maps to no live material:
     /// [StandardProperties#BLOCK_OVERLAY_TINT] for a [#hasBaseTexture] composite's overlay layer,
     /// [StandardProperties#BLOCK_TINT] for a plain block, [StandardProperties#TINT] when the specific property is
-    /// unset. A stack that [#drawsUncolored] is white as well. Block render colors carry no alpha, so the resolved
+    /// unset. A stack that [#drawsUntinted] is white as well. Block render colors carry no alpha, so the resolved
     /// ARGB value is masked to its low 24 bits.
     @SideOnly(Side.CLIENT)
     int tintFor(int meta) {
-        if (icons.drawsUncolored(meta)) return 0xFFFFFF;
+        if (icons.drawsUntinted(meta)) return 0xFFFFFF;
         Material material = MaterialRegistry.instance().getMaterialByIndex(meta);
         if (material == null) return 0xFFFFFF;
         Property<Integer> specific = baseTexture != null ? StandardProperties.BLOCK_OVERLAY_TINT :

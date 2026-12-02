@@ -148,14 +148,14 @@ public class ShapeFluidInContainer extends ShapeItem {
 
     /// White for the container base's first pass, the fill tint (see the class doc) for the pass over it, and each
     /// later fill layer's own color (see [ShapeItem#getColorFromItemStack]) for the passes after that. The fill's
-    /// first pass is white for a damage value carrying no live material and for a fill icon that [#drawsUncolored].
+    /// first pass is white for a damage value carrying no live material and for a fill icon that [#drawsUntinted].
     @Override
     @SideOnly(Side.CLIENT)
     public int getColorFromItemStack(ItemStack stack, int renderPass) {
         if (renderPass == 0) return 0xFFFFFFFF;
         if (renderPass > 1) return super.getColorFromItemStack(stack, renderPass - 1);
         Material material = ShapeText.materialFor(stack);
-        if (material == null || drawsUncolored(material)) return 0xFFFFFFFF;
+        if (material == null || drawsUntinted(material)) return 0xFFFFFFFF;
         if (material.getProperty(StandardProperties.CELL_TINT) == null) return ShapeFluid.tintOf(material);
         return MaterialTints.color(material, StandardProperties.CELL_TINT);
     }

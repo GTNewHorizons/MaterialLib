@@ -216,7 +216,7 @@ public class ShapeItem extends Item implements BackedShape {
 
     /// The ARGB tint `material`'s layer `layer` takes on this shape: [StandardProperties#TINT] for layer 0 and the
     /// [StandardProperties#LAYER_TINTS] element for a later one. White for the trailing `_OVERLAY` layer, for a
-    /// layer the list codes no element for, and for every layer of a stack that [#drawsUncolored]. A caller
+    /// layer the list codes no element for, and for every layer of a stack that [#drawsUntinted]. A caller
     /// compositing the icon itself applies this per layer.
     @SideOnly(Side.CLIENT)
     public int getMaterialLayerColor(Material material, int layer) {
@@ -227,8 +227,8 @@ public class ShapeItem extends Item implements BackedShape {
     /// for resource-pack override art (see [TextureSet]) and for art baked through the material's palette
     /// ([PaletteRef]). A caller compositing the icon itself skips its own tint the same way.
     @SideOnly(Side.CLIENT)
-    public boolean drawsUncolored(Material material) {
-        return icons.drawsUncolored(material.getIndex());
+    public boolean drawsUntinted(Material material) {
+        return icons.drawsUntinted(material.getIndex());
     }
 
     /// The color of the stack's material at layer `renderPass`; see [#getMaterialLayerColor]. White for a damage

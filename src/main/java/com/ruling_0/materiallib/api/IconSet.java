@@ -69,9 +69,9 @@ public final class IconSet {
         return icons.layerColor(material, layer);
     }
 
-    /// Whether `material`'s icon stack carries its own colors; see [ShapeItem#drawsUncolored].
-    public boolean drawsUncolored(Material material) {
-        return icons.drawsUncolored(material.getIndex());
+    /// Whether `material`'s icon stack carries its own colors; see [ShapeItem#drawsUntinted].
+    public boolean drawsUntinted(Material material) {
+        return icons.drawsUntinted(material.getIndex());
     }
 
     void bind(IIconRegister register, Material[] materials) {

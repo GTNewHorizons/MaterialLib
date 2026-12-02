@@ -16,8 +16,8 @@ import cpw.mods.fml.common.registry.GameRegistry;
 /// declared through [MaterialBuilder#addFluidOverride].
 ///
 /// An item or block override is an [ItemOverride]: held as an [Eager] stack when passed as an object, or as [Named]
-/// when named by registry name, binding at MaterialLib's init. A fluid override is a [NamedFluid], binding on the
-/// pair's first lookup once its fluid is registered, or at MaterialLib's init.
+/// when named by registry name, binding at MaterialLib's init. A fluid override is a [NamedFluid], binding at the
+/// pair's first lookup after its fluid is registered, or at MaterialLib's init, whichever comes first.
 sealed interface ShapeOverride {
 
     /// Whether the override's mod is present this session.

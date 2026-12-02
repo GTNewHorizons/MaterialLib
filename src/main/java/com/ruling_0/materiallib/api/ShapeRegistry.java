@@ -499,8 +499,8 @@ public final class ShapeRegistry {
         return fluid.fluidStack(material, amount);
     }
 
-    /// Binds a pair's fluid override on first lookup, once its mod has registered the fluid. Rejects the lookup
-    /// before that.
+    /// Binds a pair's fluid override at the first lookup after its mod registers the fluid. Rejects a lookup made
+    /// before the fluid is registered.
     private void requireBound(ShapeFluid fluid, Material material) {
         ShapeOverride.NamedFluid override = fluidOverrides.getOrDefault(fluid, Map.of()).get(material);
         if (override == null || fluid.fluid(material) != null) return;

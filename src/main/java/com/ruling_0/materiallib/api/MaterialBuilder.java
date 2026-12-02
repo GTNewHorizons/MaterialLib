@@ -141,11 +141,11 @@ public final class MaterialBuilder {
     }
 
     /// Serves this material's `fluidShape` with another mod's fluid registered under `fluidName`, instead of a fluid
-    /// MaterialLib registers. MaterialLib leaves the name free for that mod and binds the fluid on the pair's first
-    /// lookup after that mod registers it, or at MaterialLib's init. A lookup before then throws
-    /// [IllegalStateException], and so does MaterialLib's init when no fluid is registered under `fluidName`. The
-    /// override is ignored when `fluidModid` is not loaded. [Material] documents which override survives when several
-    /// mods declare the material.
+    /// MaterialLib registers. MaterialLib leaves the name free for that mod and binds the fluid at the pair's first
+    /// lookup after that mod registers it, or at MaterialLib's init, whichever comes first. A lookup made before that
+    /// mod registers the fluid throws [IllegalStateException], and so does MaterialLib's init when no fluid is
+    /// registered under `fluidName`. The override is ignored when `fluidModid` is not loaded. [Material] documents
+    /// which override survives when several mods declare the material.
     public MaterialBuilder addFluidOverride(Shape fluidShape, String fluidModid, String fluidName) {
         Names.validate("override fluid modid", fluidModid);
         if (fluidName == null || fluidName.isEmpty()) throw new IllegalArgumentException("fluidName must not be empty");

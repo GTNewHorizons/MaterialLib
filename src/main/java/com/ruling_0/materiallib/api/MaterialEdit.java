@@ -38,10 +38,9 @@ public final class MaterialEdit {
         return setProperty(StandardProperties.FLUID_TINT, fluidTint);
     }
 
-    /// Sets [StandardProperties#PALETTE], baking the material's shape art through column `column` of the palette
-    /// png `assets/<modid>/textures/palettes/<name>.png` in place of the tint path; see [PaletteRef].
-    public MaterialEdit usePalette(String modid, String name, int column) {
-        return setProperty(StandardProperties.PALETTE, new PaletteRef(modid, name, column));
+    /// As [MaterialBuilder#setLocalizationKey].
+    public MaterialEdit setLocalizationKey(String key) {
+        return setProperty(StandardProperties.LOCALIZATION_KEY, key);
     }
 
     /// Sets a property value. Rejects [StandardProperties#TEXTURE_SET].

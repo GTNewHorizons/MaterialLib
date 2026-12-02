@@ -5,6 +5,7 @@ import java.util.BitSet;
 import java.util.List;
 
 import net.minecraft.block.Block;
+import net.minecraft.client.particle.EffectRenderer;
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.enchantment.EnchantmentHelper;
@@ -63,7 +64,7 @@ public class ShapeBlock extends Block implements BackedShape {
 
     /// Creates a block shape backed by a [net.minecraft.block.material.Material#iron] block. `oreDicts` are the
     /// oredict prefixes, at least one. Identifiers must be non-empty and free of ':' and whitespace. The display
-    /// name comes from the shape's [StandardProperties#DISPLAY_NAME_FORMAT_KEY].
+    /// name comes from the shape's [StandardProperties#LOCALIZATION_FORMAT_KEY].
     public ShapeBlock(String modid, String name, String... oreDicts) {
         this(net.minecraft.block.material.Material.iron, modid, name, oreDicts);
     }
@@ -294,6 +295,17 @@ public class ShapeBlock extends Block implements BackedShape {
         return icons.get(meta);
     }
 
+    @Override
+    @SideOnly(Side.CLIENT)
+    public boolean addDestroyEffects(World world, int x, int y, int z, int meta, EffectRenderer effectRenderer) {
+        // Manually fire destroy effects since EndlessIDs caps normal effect meta at 8 bits
+        if (world.getBlock(x, y, z) != this) return false;
+        final int worldMeta = world.getBlockMetadata(x, y, z);
+        if (worldMeta == meta) return false;
+        effectRenderer.addBlockDestroyEffects(x, y, z, this, worldMeta);
+        return true;
+    }
+
     /// The first layer of `material`'s icon stack on this shape, or the transparent placeholder when none resolved.
     /// Valid only after the block atlas has stitched; the caching contract of [ShapeItem#getMaterialIcon] applies.
     @SideOnly(Side.CLIENT)
@@ -327,7 +339,7 @@ public class ShapeBlock extends Block implements BackedShape {
         return icons.isOverride(material.getIndex());
     }
 
-    /// Whether `material`'s icon was baked through its [PaletteRef]; see [ShapeItem#hasPaletteBakedIcon].
+    /// Whether `material`'s icon was baked through its palette png; see [ShapeItem#hasPaletteBakedIcon].
     @SideOnly(Side.CLIENT)
     public boolean hasPaletteBakedIcon(Material material) {
         return icons.isPaletteBaked(material.getIndex());

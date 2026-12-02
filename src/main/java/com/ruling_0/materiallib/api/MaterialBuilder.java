@@ -58,10 +58,9 @@ public final class MaterialBuilder {
         return setProperty(StandardProperties.FLUID_TINT, fluidTint);
     }
 
-    /// Sets [StandardProperties#PALETTE], baking the material's shape art through column `column` of the palette
-    /// png `assets/<modid>/textures/palettes/<name>.png` in place of the tint path; see [PaletteRef].
-    public MaterialBuilder usePalette(String modid, String name, int column) {
-        return setProperty(StandardProperties.PALETTE, new PaletteRef(modid, name, column));
+    /// Sets [StandardProperties#LOCALIZATION_KEY], the translation key of the material's display name.
+    public MaterialBuilder setLocalizationKey(String key) {
+        return setProperty(StandardProperties.LOCALIZATION_KEY, key);
     }
 
     /// Sets a property value. Rejects [StandardProperties#TEXTURE_SET].

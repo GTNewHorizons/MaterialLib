@@ -86,6 +86,8 @@ public final class Material {
         return modid;
     }
 
+    String getModIdIgnoreCanonical() { return modid; }
+
     /// The material's registry name, used in translation keys and oredict entries. Conventionally starts with a
     /// capital letter.
     public String getName() {
@@ -93,12 +95,17 @@ public final class Material {
         return name;
     }
 
-    /// The translation of the material's [StandardProperties#DISPLAY_NAME_KEY] (by default
-    /// `material.<modid>.<name>`), or the registry name when that key has no translation.
+    /// The translation of [#getLocalizationKey], or the registry name when that key has no translation.
     public String getLocalizedName() {
-        if (canonical != this) return canonical.getLocalizedName();
-        String key = ShapeNaming.materialNameKey(this);
+        String key = getLocalizationKey();
         return StatCollector.canTranslate(key) ? StatCollector.translateToLocal(key) : name;
+    }
+
+    /// The translation key of the material, from [StandardProperties#LOCALIZATION_KEY]. Returns
+    /// `material.<modid>.<name>` if the property is null.
+    public String getLocalizationKey() {
+        if (canonical != this) return canonical.getLocalizationKey();
+        return ShapeNaming.materialLocalizationKey(this);
     }
 
     /// The registry key, `modid:name`.

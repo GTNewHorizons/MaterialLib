@@ -88,15 +88,16 @@ untinted overlay texture.
 tints the base layer of their Shapes. Layers are tinted by a
 `LAYER_TINTS` property. Layers without a matching tint are
 untinted.
-- **Palettes:** Each Material, through `usePalette` in its
-builder, can be given a modid, name of a palette, and an index
-for its column in it. Then, rather than tint, the Shape textures
-will be colored using the palette. Each shade in the Shape
-texture, by descending value (of HSV, brightness), is replaced
-with the corresponding entry in the palette column. If there are
-more shades in the original art than entries in the palette
-column, the last entry is repeated as necessary. Layers share
-the same palette column.
+- **Palettes:** Palette PNGs can be provided for Materials,
+which will then be used instead of tinting for items and blocks.
+The palette must have two columns of pixels. The first column
+is a key, and the second is an associated value
+pixel. The palette is used to recolor Shape textures by
+replacing all key pixels (by HSV value) with their value pixel,
+maintaining the alpha of the original texture. If a key pixel
+in the Shape texture is missing in the palette, the last entry
+in the palette is used. A fully transparent key will match
+nothing, but can still be the last entry used as the fallback.
 
 In either system, individual Shapes of a specific Material can
 be given custom textures through textures at
@@ -113,17 +114,12 @@ textures.
 > where n is the nth layer, starting at 1. Fluids read from
 > `blocks`.
 > - Palettes are placed in
-> `assets/<modid>/textures/palettes/<name>.png`.
-
-> [!TIP]
->
-> The Palette system allows for more expression than the tint
-> system; however, it requires more work to implement. One must
-> take care that indices are properly maintained, and that the
-> base textures use a number of shades (by value) that all
-> palette columns support. If some Materials need to express
-> more colors than others, consider repeating colors in some
-> columns.
+> `assets/<modid>/textures/palettes/<MaterialName>.png`,
+> matching the name's case.
+> - Shape textures may be animated with standard `.mcmeta`
+> files. The base, layer, and overlay textures of a Shape,
+> whether from a texture set or an override, **_do not_** need
+> to match each other's frames or speed.
 
 ## Examples
 `ExampleContent` contains examples on using various API

@@ -40,7 +40,7 @@ public class ShapeItem extends Item implements BackedShape {
 
     /// Creates an item shape. `oreDicts` are the oredict prefixes, at least one, each with the material name
     /// appended (e.g. `gear` -> `gearIron`). Identifiers must be non-empty and free of ':' and whitespace. The
-    /// display name comes from the shape's [StandardProperties#DISPLAY_NAME_FORMAT_KEY].
+    /// display name comes from the shape's [StandardProperties#LOCALIZATION_FORMAT_KEY].
     public ShapeItem(String modid, String name, String... oreDicts) {
         this.modid = Names.validate("item shape modid", modid);
         this.name = Names.validate("item shape name", name);
@@ -231,9 +231,8 @@ public class ShapeItem extends Item implements BackedShape {
         return icons.isOverride(material.getIndex());
     }
 
-    /// Whether `material`'s icon was baked through its [PaletteRef], flattening the whole stack into one already
-    /// colored layer. A caller compositing the icon itself skips its own tint the same way it does for
-    /// [#hasOverrideIcon].
+    /// Whether `material`'s icon was baked through its palette png, so every layer already carries its final colors. A
+    /// caller compositing the icon itself skips its own tint, as for [#hasOverrideIcon].
     @SideOnly(Side.CLIENT)
     public boolean hasPaletteBakedIcon(Material material) {
         return icons.isPaletteBaked(material.getIndex());

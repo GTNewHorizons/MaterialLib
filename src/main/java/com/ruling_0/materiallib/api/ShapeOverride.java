@@ -15,7 +15,8 @@ import cpw.mods.fml.common.registry.GameRegistry;
 /// [MaterialBuilder#addShapeOverride(Shape, Item)] and its overloads, or the foreign fluid serving a fluid shape,
 /// declared through [MaterialBuilder#addFluidOverride].
 ///
-/// An item or block override is an [ItemOverride]: held as an [Eager] stack when passed as an object, or as [Named]
+/// An item or block override is an [ItemOverride]: held as an [ItemOverride.Eager] stack when passed as an object, or
+/// as [ItemOverride.Named]
 /// when named by registry name, binding at MaterialLib's init. A fluid override is a [NamedFluid], binding at the
 /// pair's first lookup after its fluid is registered, or at MaterialLib's init, whichever comes first.
 sealed interface ShapeOverride {
@@ -32,71 +33,71 @@ sealed interface ShapeOverride {
         /// The item stack with size 1, a fresh copy each call. Throws [IllegalStateException] for a [Named] override
         /// whose name matches no registered item or block.
         ItemStack itemStack();
-    }
 
-    /// An item stack already known.
-    record Eager(ItemStack stack) implements ItemOverride {
+        /// An item stack already known.
+        record Eager(ItemStack stack) implements ItemOverride {
 
-        public Eager {
-            stack = stack.copy();
-            stack.stackSize = 1;
-        }
-
-        @Override
-        public boolean isAvailable(Predicate<String> modLoaded) {
-            return true;
-        }
-
-        @Override
-        public ItemStack itemStack() {
-            return stack.copy();
-        }
-
-        @Override
-        public String describe() {
-            return Item.itemRegistry.getNameForObject(stack.getItem()) + ":" + stack.getItemDamage();
-        }
-    }
-
-    /// An item or block named by its registry name, looked up on first use and then kept.
-    final class Named implements ItemOverride {
-
-        private final String modid;
-        private final String itemName;
-        private final int meta;
-        private ItemStack stack;
-
-        Named(String modid, String itemName, int meta) {
-            this.modid = modid;
-            this.itemName = itemName;
-            this.meta = meta;
-        }
-
-        @Override
-        public boolean isAvailable(Predicate<String> modLoaded) {
-            return modLoaded.test(modid);
-        }
-
-        @Override
-        public ItemStack itemStack() {
-            if (stack == null) {
-                Item item = GameRegistry.findItem(modid, itemName);
-                if (item == null) {
-                    Block block = GameRegistry.findBlock(modid, itemName);
-                    item = block == null ? null : Item.getItemFromBlock(block);
-                }
-                if (item == null) {
-                    throw new IllegalStateException(
-                        "Shape override " + describe() + " names no item or block registered during preInit.");
-                }
-                stack = new ItemStack(item, 1, meta);
+            public Eager {
+                stack = stack.copy();
+                stack.stackSize = 1;
             }
-            return stack.copy();
+
+            @Override
+            public boolean isAvailable(Predicate<String> modLoaded) {
+                return true;
+            }
+
+            @Override
+            public ItemStack itemStack() {
+                return stack.copy();
+            }
+
+            @Override
+            public String describe() {
+                return Item.itemRegistry.getNameForObject(stack.getItem()) + ":" + stack.getItemDamage();
+            }
         }
 
-        @Override
-        public String describe() {
-            return modid + ":" + itemName + ":" + meta;
+        /// An item or block named by its registry name, looked up on first use and then kept.
+        final class Named implements ItemOverride {
+
+            private final String modid;
+            private final String itemName;
+            private final int meta;
+            private ItemStack stack;
+
+            Named(String modid, String itemName, int meta) {
+                this.modid = modid;
+                this.itemName = itemName;
+                this.meta = meta;
+            }
+
+            @Override
+            public boolean isAvailable(Predicate<String> modLoaded) {
+                return modLoaded.test(modid);
+            }
+
+            @Override
+            public ItemStack itemStack() {
+                if (stack == null) {
+                    Item item = GameRegistry.findItem(modid, itemName);
+                    if (item == null) {
+                        Block block = GameRegistry.findBlock(modid, itemName);
+                        item = block == null ? null : Item.getItemFromBlock(block);
+                    }
+                    if (item == null) {
+                        throw new IllegalStateException(
+                            "Shape override " + describe() + " names no item or block registered during preInit.");
+                    }
+                    stack = new ItemStack(item, 1, meta);
+                }
+                return stack.copy();
+            }
+
+            @Override
+            public String describe() {
+                return modid + ":" + itemName + ":" + meta;
+            }
         }
     }
 

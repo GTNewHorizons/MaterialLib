@@ -12,6 +12,7 @@ import net.minecraft.nbt.NBTTagCompound;
 
 import com.gtnewhorizons.postea.api.IDExtenderCompat;
 import com.ruling_0.materiallib.MaterialLib;
+import com.ruling_0.materiallib.api.ShapeOverride.ItemOverride;
 
 import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
@@ -29,10 +30,10 @@ public final class OverrideSubstitutions {
     private final Map<String, ItemStack> stacksByName = new Object2ObjectOpenHashMap<>();
     private final Long2LongOpenHashMap blocks = new Long2LongOpenHashMap();
 
-    OverrideSubstitutions(Map<BackedShape, Map<Material, ShapeOverride.ItemOverride>> overrides) {
+    OverrideSubstitutions(Map<BackedShape, Map<Material, ItemOverride>> overrides) {
         blocks.defaultReturnValue(NONE);
-        for (Map.Entry<BackedShape, Map<Material, ShapeOverride.ItemOverride>> shapeEntry : overrides.entrySet()) {
-            for (Map.Entry<Material, ShapeOverride.ItemOverride> entry : shapeEntry.getValue().entrySet()) {
+        for (Map.Entry<BackedShape, Map<Material, ItemOverride>> shapeEntry : overrides.entrySet()) {
+            for (Map.Entry<Material, ItemOverride> entry : shapeEntry.getValue().entrySet()) {
                 int index = entry.getKey().getIndex();
                 ItemStack target = entry.getValue().itemStack();
                 Item shapeItem = shapeEntry.getKey() instanceof ShapeBlock block ? Item.getItemFromBlock(block) :

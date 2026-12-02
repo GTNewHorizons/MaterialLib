@@ -21,6 +21,8 @@ import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.oredict.OreDictionary;
 
 import com.ruling_0.materiallib.MaterialLib;
+import com.ruling_0.materiallib.api.ShapeOverride.ItemOverride;
+import com.ruling_0.materiallib.api.ShapeOverride.NamedFluid;
 
 import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.common.registry.GameRegistry;
@@ -62,8 +64,8 @@ public final class ShapeRegistry {
     private Map<String, String> persistedOwners = new LinkedHashMap<>();
     private Map<String, String> assignedOwners = new LinkedHashMap<>();
     private final PendingOps pendingOps = new PendingOps();
-    private final Map<BackedShape, Map<Material, ShapeOverride.ItemOverride>> overrides = new Reference2ObjectLinkedOpenHashMap<>();
-    private final Map<ShapeFluid, Map<Material, ShapeOverride.NamedFluid>> fluidOverrides = new Reference2ObjectLinkedOpenHashMap<>();
+    private final Map<BackedShape, Map<Material, ItemOverride>> overrides = new Reference2ObjectLinkedOpenHashMap<>();
+    private final Map<ShapeFluid, Map<Material, NamedFluid>> fluidOverrides = new Reference2ObjectLinkedOpenHashMap<>();
     private volatile OverrideSubstitutions overrideSubstitutions;
     private final Map<Fluid, FluidMaterialInfo> fluidMaterials = new Reference2ObjectOpenHashMap<>();
     private volatile Map<Item, Int2ObjectMap<StackMaterialInfo>> overrideItems;
@@ -240,8 +242,8 @@ public final class ShapeRegistry {
     /// The overriding stack of `material` in the canonical `shape` with size `amount`, or null when MaterialLib mints
     /// the pair.
     ItemStack overrideStack(Material material, BackedShape shape, int amount) {
-        Map<Material, ShapeOverride.ItemOverride> byMaterial = overrides.get(shape);
-        ShapeOverride.ItemOverride override = byMaterial == null ? null : byMaterial.get(material);
+        Map<Material, ItemOverride> byMaterial = overrides.get(shape);
+        ItemOverride override = byMaterial == null ? null : byMaterial.get(material);
         if (override == null) return null;
         ItemStack stack = override.itemStack();
         stack.stackSize = amount;
@@ -252,16 +254,16 @@ public final class ShapeRegistry {
     /// fluid. Invoked once by MaterialLib's init handler; other mods must not call this.
     public void bindFluidOverrides() {
         requireResolved("bind fluid overrides");
-        for (Map.Entry<ShapeFluid, Map<Material, ShapeOverride.NamedFluid>> shapeEntry : fluidOverrides.entrySet()) {
+        for (Map.Entry<ShapeFluid, Map<Material, NamedFluid>> shapeEntry : fluidOverrides.entrySet()) {
             ShapeFluid shape = shapeEntry.getKey();
-            for (Map.Entry<Material, ShapeOverride.NamedFluid> entry : shapeEntry.getValue().entrySet()) {
+            for (Map.Entry<Material, NamedFluid> entry : shapeEntry.getValue().entrySet()) {
                 if (shape.fluid(entry.getKey()) == null) bindFluidOverride(shape, entry.getKey(), entry.getValue());
             }
         }
     }
 
     /// Serves `material` in `shape` with the fluid `override` names, and registers it in the containers of `shape`.
-    private void bindFluidOverride(ShapeFluid shape, Material material, ShapeOverride.NamedFluid override) {
+    private void bindFluidOverride(ShapeFluid shape, Material material, NamedFluid override) {
         Fluid fluid = override.fluid();
         shape.bindOverride(material, fluid);
         fluidMaterials.putIfAbsent(fluid, new FluidMaterialInfo(shape, material));
@@ -277,7 +279,7 @@ public final class ShapeRegistry {
     public void bindNamedOverrides() {
         requireResolved("bind shape overrides");
         forEachOverride((shape, material, override) -> {
-            if (override instanceof ShapeOverride.Named) registerOreDictionary(shape, material, override.itemStack());
+            if (override instanceof ItemOverride.Named) registerOreDictionary(shape, material, override.itemStack());
         });
         namedOverridesBound = true;
         overrideItems = null;
@@ -312,8 +314,8 @@ public final class ShapeRegistry {
     }
 
     private void forEachOverride(OverrideVisitor visitor) {
-        for (Map.Entry<BackedShape, Map<Material, ShapeOverride.ItemOverride>> shapeEntry : overrides.entrySet()) {
-            for (Map.Entry<Material, ShapeOverride.ItemOverride> entry : shapeEntry.getValue().entrySet()) {
+        for (Map.Entry<BackedShape, Map<Material, ItemOverride>> shapeEntry : overrides.entrySet()) {
+            for (Map.Entry<Material, ItemOverride> entry : shapeEntry.getValue().entrySet()) {
                 visitor.visit(shapeEntry.getKey(), entry.getKey(), entry.getValue());
             }
         }
@@ -321,7 +323,7 @@ public final class ShapeRegistry {
 
     private interface OverrideVisitor {
 
-        void visit(BackedShape shape, Material material, ShapeOverride.ItemOverride override);
+        void visit(BackedShape shape, Material material, ItemOverride override);
     }
 
     /// The itemstack of `material` in the given variant of `shape`, with the given stack size. The shape must be
@@ -434,7 +436,7 @@ public final class ShapeRegistry {
             Map<Item, Int2ObjectMap<StackMaterialInfo>> built = new Reference2ObjectOpenHashMap<>();
             boolean includeNamed = namedOverridesBound;
             forEachOverride((shape, material, override) -> {
-                if (override instanceof ShapeOverride.Named && !includeNamed) return;
+                if (override instanceof ItemOverride.Named && !includeNamed) return;
                 ItemStack stack = override.itemStack();
                 built.computeIfAbsent(stack.getItem(), item -> new Int2ObjectOpenHashMap<>())
                     .putIfAbsent(stack.getItemDamage(), new StackMaterialInfo(shape, null, material));
@@ -502,7 +504,7 @@ public final class ShapeRegistry {
     /// Binds a pair's fluid override at the first lookup after its mod registers the fluid. Rejects a lookup made
     /// before the fluid is registered.
     private void requireBound(ShapeFluid fluid, Material material) {
-        ShapeOverride.NamedFluid override = fluidOverrides.getOrDefault(fluid, Map.of()).get(material);
+        NamedFluid override = fluidOverrides.getOrDefault(fluid, Map.of()).get(material);
         if (override == null || fluid.fluid(material) != null) return;
         if (FluidRegistry.getFluid(override.fluidName()) == null) {
             throw new IllegalStateException(
@@ -658,7 +660,7 @@ public final class ShapeRegistry {
                 if (override == null) {
                     materials.add(material);
                 }
-                else if (override instanceof ShapeOverride.NamedFluid fluidOverride) {
+                else if (override instanceof NamedFluid fluidOverride) {
                     if (canonical instanceof ShapeFluid fluid) {
                         fluidOverrides.computeIfAbsent(fluid, key -> new Reference2ObjectLinkedOpenHashMap<>())
                             .put(material, fluidOverride);
@@ -671,7 +673,7 @@ public final class ShapeRegistry {
                     }
                     materials.add(material);
                 }
-                else if (override instanceof ShapeOverride.ItemOverride itemOverride && isOverridable(canonical)) {
+                else if (override instanceof ItemOverride itemOverride && isOverridable(canonical)) {
                     overrides.computeIfAbsent((BackedShape) canonical, key -> new Reference2ObjectLinkedOpenHashMap<>())
                         .put(material, itemOverride);
                 }
@@ -704,7 +706,7 @@ public final class ShapeRegistry {
 
     /// The materials generating `shape` in index order, including pairs a shape override serves.
     private Material[] generatingMaterials(ServedShape shape) {
-        Map<Material, ShapeOverride.ItemOverride> overridden = overrides.get(shape);
+        Map<Material, ItemOverride> overridden = overrides.get(shape);
         if (overridden == null) return shape.getServedMaterials();
         List<Material> materials = new ObjectArrayList<>(shape.getServedMaterials());
         materials.addAll(overridden.keySet());
@@ -771,7 +773,7 @@ public final class ShapeRegistry {
             }
         }
         forEachOverride((shape, material, override) -> {
-            if (override instanceof ShapeOverride.Eager) registerOreDictionary(shape, material, override.itemStack());
+            if (override instanceof ItemOverride.Eager) registerOreDictionary(shape, material, override.itemStack());
         });
     }
 

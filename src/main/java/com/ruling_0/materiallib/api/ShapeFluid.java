@@ -13,6 +13,7 @@ import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
 
 import com.ruling_0.materiallib.MaterialLib;
+import com.ruling_0.materiallib.api.ShapeOverride.NamedFluid;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -153,10 +154,10 @@ public class ShapeFluid implements ServedShape {
     /// Registers one Forge fluid per served material, validating and reserving each material's fluid name against
     /// `usedFluidNames`, shared across every fluid shape resolving this session. A material in `overridden` reserves
     /// its override's fluid name and registers nothing; see [#bindOverride].
-    void registerFluids(Set<String> usedFluidNames, Map<Material, ShapeOverride.NamedFluid> overridden) {
+    void registerFluids(Set<String> usedFluidNames, Map<Material, NamedFluid> overridden) {
         fluidsByIndex.clear();
         for (Material material : served.get()) {
-            ShapeOverride.NamedFluid override = overridden.get(material);
+            NamedFluid override = overridden.get(material);
             if (override != null) {
                 usedFluidNames.add(override.fluidName());
                 continue;

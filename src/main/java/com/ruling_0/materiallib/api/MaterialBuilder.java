@@ -58,6 +58,11 @@ public final class MaterialBuilder {
         return setProperty(StandardProperties.FLUID_TINT, fluidTint);
     }
 
+    /// Sets [StandardProperties#LOCALIZATION_KEY], the translation key of the material's display name.
+    public MaterialBuilder setLocalizationKey(String key) {
+        return setProperty(StandardProperties.LOCALIZATION_KEY, key);
+    }
+
     /// Sets a property value. Rejects [StandardProperties#TEXTURE_SET].
     public <T> MaterialBuilder setProperty(Property<T> property, T value) {
         StandardProperties.requireSettable(property, value);

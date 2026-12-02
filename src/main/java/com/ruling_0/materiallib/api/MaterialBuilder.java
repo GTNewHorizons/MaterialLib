@@ -11,6 +11,9 @@ import net.minecraft.block.Block;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 
+import com.ruling_0.materiallib.api.ShapeOverride.ItemOverride;
+import com.ruling_0.materiallib.api.ShapeOverride.NamedFluid;
+
 import it.unimi.dsi.fastutil.objects.Reference2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ReferenceLinkedOpenHashSet;
 
@@ -122,7 +125,7 @@ public final class MaterialBuilder {
     /// [#addShapeOverride(Shape, Item)] with an explicit item metadata.
     public MaterialBuilder addShapeOverride(Shape shape, Item item, int meta) {
         Objects.requireNonNull(item, "item must not be null");
-        return addShapeOverride(shape, new ShapeOverride.Eager(new ItemStack(item, 1, meta)));
+        return addShapeOverride(shape, new ItemOverride.Eager(new ItemStack(item, 1, meta)));
     }
 
     /// [#addShapeOverride(Shape, Item)] for a block's item form, at metadata 0.
@@ -133,7 +136,7 @@ public final class MaterialBuilder {
     /// [#addShapeOverride(Shape, Item)] for a block's item form with an explicit metadata.
     public MaterialBuilder addShapeOverride(Shape shape, Block block, int meta) {
         Objects.requireNonNull(block, "block must not be null");
-        return addShapeOverride(shape, new ShapeOverride.Eager(new ItemStack(block, 1, meta)));
+        return addShapeOverride(shape, new ItemOverride.Eager(new ItemStack(block, 1, meta)));
     }
 
     /// [#addShapeOverride(Shape, Item)] for another mod's item or block, named by registry name. The override is
@@ -143,7 +146,19 @@ public final class MaterialBuilder {
     public MaterialBuilder addShapeOverride(Shape shape, String itemModid, String itemName, int meta) {
         Names.validate("override item modid", itemModid);
         Objects.requireNonNull(itemName, "itemName must not be null");
-        return addShapeOverride(shape, new ShapeOverride.Named(itemModid, itemName, meta));
+        return addShapeOverride(shape, new ItemOverride.Named(itemModid, itemName, meta));
+    }
+
+    /// Serves this material's `fluidShape` with another mod's fluid registered under `fluidName`, instead of a fluid
+    /// MaterialLib registers. MaterialLib leaves the name free for that mod and binds the fluid at the pair's first
+    /// lookup after that mod registers it, or at MaterialLib's init, whichever comes first. A lookup made before that
+    /// mod registers the fluid throws [IllegalStateException], and so does MaterialLib's init when no fluid is
+    /// registered under `fluidName`. The override is ignored when `fluidModid` is not loaded. [Material] documents
+    /// which override survives when several mods declare the material.
+    public MaterialBuilder addFluidOverride(Shape fluidShape, String fluidModid, String fluidName) {
+        Names.validate("override fluid modid", fluidModid);
+        if (fluidName == null || fluidName.isEmpty()) throw new IllegalArgumentException("fluidName must not be empty");
+        return addShapeOverride(fluidShape, new NamedFluid(fluidModid, fluidName));
     }
 
     private MaterialBuilder addShapeOverride(Shape shape, ShapeOverride override) {

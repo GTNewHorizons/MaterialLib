@@ -47,6 +47,7 @@ public class CommonProxy {
     }
 
     public void init(FMLInitializationEvent event) {
+        ShapeRegistry.instance().bindFluidOverrides();
         ShapeRegistry.instance().bindNamedOverrides();
         ShapeRegistry.instance().runInitConsumers();
     }

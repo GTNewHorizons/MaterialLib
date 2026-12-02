@@ -84,22 +84,27 @@ public class ShapeFluidInContainer extends ShapeItem {
     /// The fluid shape this container was built with.
     Shape getFluidShape() { return fluidShape; }
 
-    /// Registers a [FluidContainerRegistry] mapping for each served material, filling this item at the material's
-    /// index from `fluid`. Called at resolve, after fluids and any registered empty container items exist.
+    /// Registers this shape's container mapping for every served material whose `fluid` is bound. A material served
+    /// by a fluid override registers once the override binds; see [#registerContainer].
     void registerContainers(ShapeFluid fluid) {
-        ItemStack empty = emptyContainer != null ? emptyContainer.resolve() : null;
         for (Material material : getServedMaterials()) {
-            FluidStack fluidStack = fluid.fluidStack(material, volume);
-            ItemStack filled = getStack(material, 1);
-            boolean registered = empty != null ?
-                FluidContainerRegistry.registerFluidContainer(fluidStack, filled, empty.copy()) :
-                FluidContainerRegistry.registerFluidContainer(fluidStack, filled);
-            if (!registered) {
-                MaterialLib.LOG.warn(
-                    "Fluid container mapping for {} of {} was rejected; the container will not fill or drain",
-                    this,
-                    material.getKey());
-            }
+            if (fluid.fluid(material) != null) registerContainer(fluid, material);
+        }
+    }
+
+    /// Registers the container mapping of `material` in `fluid`.
+    void registerContainer(ShapeFluid fluid, Material material) {
+        ItemStack empty = emptyContainer != null ? emptyContainer.resolve() : null;
+        FluidStack fluidStack = fluid.fluidStack(material, volume);
+        ItemStack filled = getStack(material, 1);
+        boolean registered = empty != null ?
+            FluidContainerRegistry.registerFluidContainer(fluidStack, filled, empty.copy()) :
+            FluidContainerRegistry.registerFluidContainer(fluidStack, filled);
+        if (!registered) {
+            MaterialLib.LOG.warn(
+                "Fluid container mapping for {} of {} was rejected; the container will not fill or drain",
+                this,
+                material.getKey());
         }
     }
 

@@ -1,6 +1,7 @@
 package com.ruling_0.materiallib.api;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
 
@@ -12,6 +13,7 @@ import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
 
 import com.ruling_0.materiallib.MaterialLib;
+import com.ruling_0.materiallib.api.ShapeOverride.NamedFluid;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -150,13 +152,38 @@ public class ShapeFluid implements ServedShape {
     }
 
     /// Registers one Forge fluid per served material, validating and reserving each material's fluid name against
-    /// `usedFluidNames`, shared across every fluid shape resolving this session.
-    void registerFluids(Set<String> usedFluidNames) {
+    /// `usedFluidNames`, shared across every fluid shape resolving this session. A material in `overridden` reserves
+    /// its override's fluid name and registers nothing; see [#bindOverride].
+    void registerFluids(Set<String> usedFluidNames, Map<Material, NamedFluid> overridden) {
         fluidsByIndex.clear();
         for (Material material : served.get()) {
+            NamedFluid override = overridden.get(material);
+            if (override != null) {
+                usedFluidNames.add(override.fluidName());
+                continue;
+            }
             String fluidName = FluidNaming.validate(fluidName(material), this, material, usedFluidNames);
             fluidsByIndex.put(material.getIndex(), registerOrReuse(fluidName, material));
+            noteShippedOverride(material, ShapeFluid::isShippedBlockTexture);
         }
+    }
+
+    /// Flags `material`'s fluid untinted when a mod jar ships its override texture, so the server reports the same
+    /// fill tint as the client before any icon binds. `exists` decides whether an icon path names a shipped file.
+    void noteShippedOverride(Material material, Predicate<String> exists) {
+        if (exists.test(ShapeIcons.overridePath(material, name))) overrideIcons.add(material);
+    }
+
+    private static boolean isShippedBlockTexture(String path) {
+        int colon = path.indexOf(':');
+        String resource = "assets/" + path.substring(0, colon) + "/textures/blocks/" + path.substring(colon + 1) +
+            ".png";
+        return ShapeFluid.class.getClassLoader().getResource(resource) != null;
+    }
+
+    /// Serves `material` with another mod's `fluid`, bound from a fluid override.
+    void bindOverride(Material material, Fluid fluid) {
+        fluidsByIndex.put(material.getIndex(), fluid);
     }
 
     /// Registers a newly created [MaterialFluid] under `fluidName` and configures it, or -- if that name is already

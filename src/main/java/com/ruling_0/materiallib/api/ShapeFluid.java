@@ -221,7 +221,7 @@ public class ShapeFluid implements ServedShape {
     /// atlas.
     String resolveIconPath(Material material, Predicate<String> exists) {
         String path = ShapeIcons.resolvePath(material, List.of(name), this::patherPath, exists);
-        if (path != null && path.startsWith(ShapeIcons.OVERRIDE_ROOT)) overrideIcons.add(material);
+        if (path != null && ShapeIcons.isOverridePath(path)) overrideIcons.add(material);
         else overrideIcons.remove(material);
         if (path != null) return path;
         if (warnedMissingIcon.add(material)) {

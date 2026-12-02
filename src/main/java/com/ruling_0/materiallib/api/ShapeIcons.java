@@ -37,8 +37,8 @@ final class ShapeIcons {
     /// layer's 1-based number.
     static final String LAYER_SUFFIX = "_LAYER";
 
-    /// The resource-pack override root; see [#resolvePath].
-    static final String OVERRIDE_ROOT = MaterialLib.MODID + ":mloverrides/";
+    /// The directory holding resource-pack override art inside a material's mod domain; see [#overridePath].
+    static final String OVERRIDE_DIR = "mloverrides/";
 
     /// The texture paths of one material's stack, in draw order: the resolved base, the numbered layers above it, and
     /// the `_OVERLAY`. `overlay` is null when the stack has no `_OVERLAY`.
@@ -125,7 +125,7 @@ final class ShapeIcons {
             }
             int index = material.getIndex();
             StackPaths stack = discoverStack(path);
-            if (path.startsWith(OVERRIDE_ROOT)) {
+            if (isOverridePath(path)) {
                 overrideIndices.add(index);
             }
             else if (paletteBinder != null && !Objects.equals(path, perMaterial)) {
@@ -211,9 +211,15 @@ final class ShapeIcons {
         return MaterialTints.layerColor(material, layer);
     }
 
-    /// The resource-pack override icon path for `material`'s art filed under `shapeName`.
+    /// The resource-pack override icon path for `material`'s art filed under `shapeName`, in the domain of the
+    /// material's mod.
     static String overridePath(Material material, String shapeName) {
-        return OVERRIDE_ROOT + material.getName() + "/" + shapeName;
+        return material.getModId() + ":" + OVERRIDE_DIR + material.getName() + "/" + shapeName;
+    }
+
+    /// Whether icon `path` lies in its domain's override directory.
+    static boolean isOverridePath(String path) {
+        return path.startsWith(OVERRIDE_DIR, path.indexOf(':') + 1);
     }
 
     /// The icon path of the highest-priority source that carries a name in `shapeNameCandidates` whose texture
@@ -308,7 +314,7 @@ final class ShapeIcons {
 
     /// Whether the texture file for icon `path` exists on the item atlas, or the block atlas when `isItem` is false.
     static boolean textureExists(String path, boolean isItem) {
-        if (path.startsWith(OVERRIDE_ROOT) && !OverrideTextures.mayExist(isItem)) return false;
+        if (isOverridePath(path) && !OverrideTextures.mayExist(path, isItem)) return false;
         if (isItem) return ResourceUtil.resourceExists(ResourceUtil.getCompleteItemTextureResourceLocation(path));
         else return ResourceUtil.resourceExists(ResourceUtil.getCompleteBlockTextureResourceLocation(path));
     }

@@ -23,8 +23,8 @@ class PaletteBindingTest {
 
     private static final int TINT = 0xFFFFCC00;
 
-    /// Accepts every path outside the resource-pack override root, so a test can run with that source missing.
-    private static final Predicate<String> NO_OVERRIDE = path -> !path.startsWith(ShapeIcons.OVERRIDE_ROOT);
+    /// Accepts every path outside the resource-pack override directories, so a test can run with that source missing.
+    private static final Predicate<String> NO_OVERRIDE = path -> !ShapeIcons.isOverridePath(path);
 
     /// Accepts no numbered layer sibling, bounding the layer probe of a test that otherwise accepts every path.
     private static final Predicate<String> NO_LAYERS = path -> !path.contains(ShapeIcons.LAYER_SUFFIX);

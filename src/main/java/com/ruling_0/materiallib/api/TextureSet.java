@@ -13,9 +13,10 @@ package com.ruling_0.materiallib.api;
 /// only `<shape>_LAYER1.png` contributes nothing.
 ///
 /// A resource pack reskins one material alone, outranking every texture set, with a file at
-/// `assets/materiallib/textures/<items|blocks>/mloverrides/<materialName>/<shape>.png`. `<materialName>` is the
-/// material's registry name in its exact case, and `<shape>` is the name the art is filed under inside a texture
-/// set. Its `_LAYER<n>` and `_OVERLAY` siblings are read from the override location too, and the whole stack draws
+/// `assets/<modid>/textures/<items|blocks>/mloverrides/<materialName>/<shape>.png`. `<modid>` and `<materialName>`
+/// are the material's modid and registry name in their exact case, and `<shape>` is the name the art is filed under
+/// inside a texture set. Its `_LAYER<n>` and `_OVERLAY` siblings are read from the override location too, and the whole
+/// stack draws
 /// untinted. A pack recolors art it does not replace through the tint lang keys instead; see [StandardProperties].
 public final class TextureSet {
 

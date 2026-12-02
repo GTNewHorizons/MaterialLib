@@ -21,8 +21,9 @@ import org.junit.jupiter.api.Test;
 /// take an existence predicate, so both run headless.
 class ShapeIconsTest {
 
-    /// Accepts every path outside the resource-pack override root, so a chain test runs with that source missing.
-    private static final Predicate<String> NO_OVERRIDE = path -> !path.startsWith(ShapeIcons.OVERRIDE_ROOT);
+    /// Accepts every path outside the resource-pack override directories, so a chain test runs with that source
+    /// missing.
+    private static final Predicate<String> NO_OVERRIDE = path -> !ShapeIcons.isOverridePath(path);
 
     /// Accepts no numbered layer sibling, bounding the layer probe of a test that otherwise accepts every path.
     private static final Predicate<String> NO_LAYERS = path -> !path.contains(ShapeIcons.LAYER_SUFFIX);
@@ -137,14 +138,15 @@ class ShapeIconsTest {
             ShapeIcons.resolvePath(material, List.of("gear"), ignored -> null, NO_OVERRIDE));
     }
 
-    /// Pins the pack-facing override path -- the override root, the material's registry name in its exact case,
-    /// and the first candidate name -- ahead of a texture set carrying the same candidates.
+    /// Pins the pack-facing override path -- the material's modid as the domain, the override directory, the
+    /// material's registry name in its exact case, and the first candidate name -- ahead of a texture set carrying
+    /// the same candidates.
     @Test
     void anOverrideBeatsTheTextureSetAtItsPackFacingPath() {
         Material material = declareMaterial("testmod", "Testiron", setA, List.of());
         registry.resolve();
 
-        assertEquals("materiallib:mloverrides/Testiron/gear_x",
+        assertEquals("testmod:mloverrides/Testiron/gear_x",
             ShapeIcons.resolvePath(material, List.of("gear_x", "gear"), null, path -> true));
     }
 

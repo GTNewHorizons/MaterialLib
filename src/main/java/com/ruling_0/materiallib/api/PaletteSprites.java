@@ -3,11 +3,16 @@ package com.ruling_0.materiallib.api;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Predicate;
 
 import javax.imageio.ImageIO;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.renderer.texture.TextureMap;
@@ -18,77 +23,97 @@ import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.client.event.TextureStitchEvent;
 
 import com.gtnewhorizon.gtnhlib.util.ResourceUtil;
+import com.ruling_0.materiallib.MaterialLib;
 
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 
-/// Loads the palette pngs behind [PaletteRef]s and puts sprites baked against them on an atlas through [#bake].
+/// Reads palette pngs and puts the sprites baked from them on texture atlases through [#bake].
 ///
-/// One png serves every material whose palette names it, each material reading its own column. A parsed png is
-/// held until the next atlas stitch begins.
+/// Palette pngs and decoded textures are read on first use during a stitch and dropped on `TextureStitchEvent.Post`,
+/// not `Pre`, because shapes bind in `registerIcons`, which Forge runs before `TextureStitchEvent.Pre`.
 @SideOnly(Side.CLIENT)
 public final class PaletteSprites {
 
-    private record ParsedPalette(int[] argb, int width, int height) {}
+    /// A material's palette and the png it was read from.
+    private record MaterialPalette(PaletteRef ref, PaletteBaker.Palette colors) {}
 
-    private static final Map<String, ParsedPalette> PARSED = new ConcurrentHashMap<>();
+    private static final Map<Material, Optional<MaterialPalette>> PALETTES = new ConcurrentHashMap<>();
+
+    private static volatile PaletteArt art = new PaletteArt();
 
     @SubscribeEvent
-    public void onTextureStitch(TextureStitchEvent.Pre event) {
-        clearCache();
+    public void onTextureStitched(TextureStitchEvent.Post event) {
+        PALETTES.clear();
+        art = new PaletteArt();
     }
 
-    /// The atlas sprite baking `stack`'s art through `palette`, or null when `register` is not a texture atlas or
-    /// `palette` names no png. A sprite already on the atlas under [PaletteRef#bakedIconName] is reused; a new one
-    /// is inserted with `setTextureEntry`, which keeps the atlas from reading a file under that name.
-    static IIcon bake(IIconRegister register, boolean isItem, ShapeIcons.StackPaths stack, PaletteRef palette) {
+    /// The icons that `material` binds for `stack`'s art, in draw order, or null when `register` is not a texture atlas
+    /// or the material has no readable palette. A flattened stack binds one sprite. A stack drawn in passes binds a
+    /// sprite for its base and each numbered layer, then the overlay registered as on the tint path. Layers and an
+    /// overlay that [PaletteArt#layout] leaves out are not bound. A sprite already on the atlas under its
+    /// [PaletteRef#bakedIconName] is reused.
+    static ShapeIcons.PaletteIcons bake(IIconRegister register, boolean isItem, ShapeIcons.StackPaths stack,
+                                        Material material) {
+        return bake(register, Minecraft.getMinecraft().getResourceManager(), ResourceUtil::resourceExists, isItem,
+            stack, material);
+    }
+
+    /// As [#bake(IIconRegister, boolean, ShapeIcons.StackPaths, Material)], reading textures and palette pngs through
+    /// `manager`, with `exists` deciding which palette pngs exist.
+    static ShapeIcons.PaletteIcons bake(IIconRegister register, IResourceManager manager,
+                                        Predicate<ResourceLocation> exists, boolean isItem,
+                                        ShapeIcons.StackPaths stack, Material material) {
         if (!(register instanceof TextureMap map)) return null;
-        if (!paletteExists(palette)) return null;
-        String name = palette.bakedIconName(stack.base());
+        MaterialPalette palette = PALETTES.computeIfAbsent(material, m -> read(m, manager, exists)).orElse(null);
+        if (palette == null) return null;
+        PaletteArt.Layout layout = art.layout(manager, isItem, stack);
+        if (layout.flattened()) {
+            IIcon sprite = sprite(map, palette, isItem, stack.base(), layout.layers(), layout.overlay());
+            return new ShapeIcons.PaletteIcons(new IIcon[] { sprite }, false);
+        }
+        List<IIcon> icons = new ArrayList<>();
+        icons.add(sprite(map, palette, isItem, stack.base(), List.of(), null));
+        for (String layer : layout.layers()) {
+            icons.add(sprite(map, palette, isItem, layer, List.of(), null));
+        }
+        String overlay = layout.overlay();
+        if (overlay != null) icons.add(register.registerIcon(overlay));
+        return new ShapeIcons.PaletteIcons(icons.toArray(new IIcon[0]), overlay != null);
+    }
+
+    /// The textures decoded for the sprites baking in the current stitch.
+    static PaletteArt art() {
+        return art;
+    }
+
+    private static IIcon sprite(TextureMap map, MaterialPalette palette, boolean isItem, String path,
+                                List<String> layers, String overlay) {
+        String name = palette.ref().bakedIconName(path);
         TextureAtlasSprite bound = map.getTextureExtry(name);
         if (bound != null) return bound;
-        PaletteAtlasSprite sprite = new PaletteAtlasSprite(name, isItem, stack.base(), stack.layers(), stack.overlay(),
-            palette);
+        PaletteAtlasSprite sprite = new PaletteAtlasSprite(name, isItem, path, layers, overlay, palette.colors());
         map.setTextureEntry(name, sprite);
         return sprite;
     }
 
-    static ResourceLocation palettePng(PaletteRef palette) {
-        return new ResourceLocation(palette.modid(), "textures/palettes/" + palette.name() + ".png");
-    }
-
-    static boolean paletteExists(PaletteRef palette) {
-        return ResourceUtil.resourceExists(palettePng(palette));
-    }
-
-    /// The entries of `palette`'s column, top to bottom, or null when the png cannot be read or the column carries
-    /// no entries. See [PaletteBaker#paletteColumn] for how a column's length is read.
-    static int[] paletteEntries(IResourceManager manager, PaletteRef palette) {
-        String key = palette.modid() + ":" + palette.name();
-        ParsedPalette parsed = PARSED.get(key);
-        if (parsed == null) {
-            parsed = parse(manager, palettePng(palette));
-            if (parsed == null) return null;
-            PARSED.put(key, parsed);
-        }
-        return PaletteBaker.paletteColumn(parsed.argb(), parsed.width(), parsed.height(), palette.column());
-    }
-
-    static void clearCache() {
-        PARSED.clear();
-    }
-
-    private static ParsedPalette parse(IResourceManager manager, ResourceLocation location) {
-        try (InputStream stream = manager.getResource(location).getInputStream()) {
+    private static Optional<MaterialPalette> read(Material material, IResourceManager manager,
+                                                  Predicate<ResourceLocation> exists) {
+        PaletteRef palette = PaletteRef.find(material, exists);
+        if (palette == null) return Optional.empty();
+        try (InputStream stream = manager.getResource(palette.png()).getInputStream()) {
             BufferedImage image = ImageIO.read(stream);
-            if (image == null) return null;
-            int width = image.getWidth();
-            int height = image.getHeight();
-            return new ParsedPalette(image.getRGB(0, 0, width, height, null, 0, width), width, height);
+            if (image == null) throw new IOException("no image reader accepted the file");
+            PaletteBaker.Palette read = PaletteBaker.palette(PaletteArt.argb(image), image.getWidth(),
+                image.getHeight());
+            if (read != null) return Optional.of(new MaterialPalette(palette, read));
+            MaterialLib.LOG.warn("Palette {} needs an index column and a color column with at least one entry",
+                palette.png());
         }
         catch (IOException e) {
-            return null;
+            MaterialLib.LOG.warn("Could not read palette {}", palette.png(), e);
         }
+        return Optional.empty();
     }
 }

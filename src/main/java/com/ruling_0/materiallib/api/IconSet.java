@@ -69,9 +69,9 @@ public final class IconSet {
         return icons.layerColor(material, layer);
     }
 
-    /// Whether `material`'s icon bound from the resource-pack override location; see [ShapeItem#hasOverrideIcon].
-    public boolean hasOverrideIcon(Material material) {
-        return icons.isOverride(material.getIndex());
+    /// Whether `material`'s icon stack carries its own colors; see [ShapeItem#drawsUncolored].
+    public boolean drawsUncolored(Material material) {
+        return icons.drawsUncolored(material.getIndex());
     }
 
     void bind(IIconRegister register, Material[] materials) {

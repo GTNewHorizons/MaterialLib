@@ -333,16 +333,10 @@ public class ShapeBlock extends Block implements BackedShape {
         return icons.layerColor(material, layer);
     }
 
-    /// Whether `material`'s icon bound from the resource-pack override location; see [ShapeItem#hasOverrideIcon].
+    /// Whether `material`'s icon stack carries its own colors; see [ShapeItem#drawsUncolored].
     @SideOnly(Side.CLIENT)
-    public boolean hasOverrideIcon(Material material) {
-        return icons.isOverride(material.getIndex());
-    }
-
-    /// Whether `material`'s icon was baked through its palette png; see [ShapeItem#hasPaletteBakedIcon].
-    @SideOnly(Side.CLIENT)
-    public boolean hasPaletteBakedIcon(Material material) {
-        return icons.isPaletteBaked(material.getIndex());
+    public boolean drawsUncolored(Material material) {
+        return icons.drawsUncolored(material.getIndex());
     }
 
     @Override
@@ -372,13 +366,11 @@ public class ShapeBlock extends Block implements BackedShape {
     /// The RGB tint of the material at the given metadata, or white when the metadata maps to no live material:
     /// [StandardProperties#BLOCK_OVERLAY_TINT] for a [#hasBaseTexture] composite's overlay layer,
     /// [StandardProperties#BLOCK_TINT] for a plain block, [StandardProperties#TINT] when the specific property is
-    /// unset. An icon bound from the resource-pack override location is white as well, as is a palette-baked one;
-    /// see [#hasOverrideIcon] and [#hasPaletteBakedIcon]. Block render colors carry no alpha, so the resolved ARGB
-    /// value is masked to its low 24 bits.
+    /// unset. A stack that [#drawsUncolored] is white as well. Block render colors carry no alpha, so the resolved
+    /// ARGB value is masked to its low 24 bits.
     @SideOnly(Side.CLIENT)
     int tintFor(int meta) {
-        if (icons.isOverride(meta)) return 0xFFFFFF;
-        if (icons.isPaletteBaked(meta)) return 0xFFFFFF;
+        if (icons.drawsUncolored(meta)) return 0xFFFFFF;
         Material material = MaterialRegistry.instance().getMaterialByIndex(meta);
         if (material == null) return 0xFFFFFF;
         Property<Integer> specific = baseTexture != null ? StandardProperties.BLOCK_OVERLAY_TINT :

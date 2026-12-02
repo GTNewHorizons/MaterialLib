@@ -197,11 +197,15 @@ final class ShapeIcons {
         return paletteIndices.contains(index);
     }
 
+    /// Whether the stack bound for a material index carries its own colors; see [ShapeItem#drawsUncolored].
+    boolean drawsUncolored(int index) {
+        return isOverride(index) || isPaletteBaked(index);
+    }
+
     /// The ARGB tint `material`'s stack takes at `layer`; see [ShapeItem#getMaterialLayerColor].
     int layerColor(Material material, int layer) {
         int index = material.getIndex();
-        if (isOverride(index)) return 0xFFFFFFFF;
-        if (isPaletteBaked(index)) return 0xFFFFFFFF;
+        if (drawsUncolored(index)) return 0xFFFFFFFF;
         if (layer == 0) return MaterialTints.color(material, StandardProperties.TINT);
         if (isOverlayLayer(index, layer)) return 0xFFFFFFFF;
         return MaterialTints.layerColor(material, layer);

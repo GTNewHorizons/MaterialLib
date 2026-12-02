@@ -33,7 +33,7 @@ import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 /// [ShapeFluidInContainer]). Each fluid takes its display name from the shape's format and its color from the
 /// material's [StandardProperties#FLUID_TINT], or [StandardProperties#TINT] when unset, so tank and GUI renderers
 /// show the right name and tint without a custom fluid block. A fluid whose icon came from the resource-pack
-/// override location is untinted; see [ShapeItem#hasOverrideIcon].
+/// override location is untinted; see [TextureSet].
 public class ShapeFluid implements ServedShape {
 
     private static final List<String> NO_OREDICTS = List.of();
@@ -233,8 +233,7 @@ public class ShapeFluid implements ServedShape {
         return ShapeIcons.EMPTY_ICON;
     }
 
-    /// Whether `material`'s fluid icon resolved from the resource-pack override location; see
-    /// [ShapeItem#hasOverrideIcon].
+    /// Whether `material`'s fluid icon resolved from the resource-pack override location.
     boolean hasOverrideIcon(Material material) {
         return overrideIcons.contains(material);
     }

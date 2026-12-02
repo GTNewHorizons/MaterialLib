@@ -58,6 +58,12 @@ public final class MaterialBuilder {
         return setProperty(StandardProperties.FLUID_TINT, fluidTint);
     }
 
+    /// Sets [StandardProperties#FALLBACK_TEXTURE_SETS], the texture sets tried in order when a shape's texture is
+    /// missing from the material's own set.
+    public MaterialBuilder setFallbackTextureSets(TextureSet... sets) {
+        return setProperty(StandardProperties.FALLBACK_TEXTURE_SETS, List.of(sets));
+    }
+
     /// Sets [StandardProperties#LOCALIZATION_KEY], the translation key of the material's display name.
     public MaterialBuilder setLocalizationKey(String key) {
         return setProperty(StandardProperties.LOCALIZATION_KEY, key);

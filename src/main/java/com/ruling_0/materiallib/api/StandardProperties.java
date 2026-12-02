@@ -48,11 +48,11 @@ public final class StandardProperties {
     /// [MaterialLibAPI#newMaterial]; builders and edits reject attempts to set or remove it.
     public static final Property<TextureSet> TEXTURE_SET = Property.of(MaterialLib.MODID, "textureSet");
 
-    /// The ordered fallback texture sets, tried in order after [#TEXTURE_SET] when a texture is missing from it.
-    /// Null when unset; an empty list is equivalent. A material-level list replaces a family-level one entirely
-    /// (standard property shadowing), so a material narrowing its art must restate the tail, e.g. `[DULL, NONE]`
-    /// on a material whose family declares `[NONE]`. Store an immutable list; the value is shared, never
-    /// defensively copied.
+    /// Texture sets tried in order after [#TEXTURE_SET] when a texture is missing from it. Null when unset.
+    /// A material's list replaces its family's list entirely, as for any property. An empty list on a material
+    /// therefore leaves it with no fallbacks. For example, a material adding `DULL` ahead of its family's `[NONE]`
+    /// sets `[DULL, NONE]`. Set an immutable list, as [MaterialBuilder#setFallbackTextureSets] does. MaterialLib
+    /// shares the list without copying it.
     public static final Property<List<TextureSet>> FALLBACK_TEXTURE_SETS = Property.of(MaterialLib.MODID,
         "fallbackTextureSets");
 

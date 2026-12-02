@@ -70,7 +70,7 @@ class ShapeFluidTest {
         registry.resolve();
         ShapeFluid molten = new ShapeFluid("examplemod", "molten");
 
-        molten.noteShippedOverride(iron, path -> path.equals("materiallib:mloverrides/TestIron/molten"));
+        molten.noteShippedOverride(iron, path -> path.equals("examplemod:mloverrides/TestIron/molten"));
         assertTrue(molten.hasOverrideIcon(iron));
     }
 

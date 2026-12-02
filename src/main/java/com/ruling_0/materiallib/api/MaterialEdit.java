@@ -1,6 +1,7 @@
 package com.ruling_0.materiallib.api;
 
 import java.util.Arrays;
+import java.util.List;
 import java.util.Objects;
 
 import net.minecraft.block.Block;
@@ -38,6 +39,11 @@ public final class MaterialEdit {
     /// [StandardProperties#TINT].
     public MaterialEdit setFluidTint(int fluidTint) {
         return setProperty(StandardProperties.FLUID_TINT, fluidTint);
+    }
+
+    /// As [MaterialBuilder#setFallbackTextureSets].
+    public MaterialEdit setFallbackTextureSets(TextureSet... sets) {
+        return setProperty(StandardProperties.FALLBACK_TEXTURE_SETS, List.of(sets));
     }
 
     /// As [MaterialBuilder#setLocalizationKey].

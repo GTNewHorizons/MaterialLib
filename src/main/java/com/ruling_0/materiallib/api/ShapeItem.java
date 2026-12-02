@@ -216,26 +216,19 @@ public class ShapeItem extends Item implements BackedShape {
 
     /// The ARGB tint `material`'s layer `layer` takes on this shape: [StandardProperties#TINT] for layer 0 and the
     /// [StandardProperties#LAYER_TINTS] element for a later one. White for the trailing `_OVERLAY` layer, for a
-    /// layer the list codes no element for, for an override-bound stack, and for a palette-baked one (see
-    /// [#hasPaletteBakedIcon]). A caller compositing the icon itself applies this per layer.
+    /// layer the list codes no element for, and for every layer of a stack that [#drawsUntinted]. A caller
+    /// compositing the icon itself applies this per layer.
     @SideOnly(Side.CLIENT)
     public int getMaterialLayerColor(Material material, int layer) {
         return icons.layerColor(material, layer);
     }
 
-    /// Whether `material`'s icon was bound from the resource-pack override location (see [TextureSet]). Override art
-    /// carries its own colors, so MaterialLib draws it untinted. A caller compositing the icon itself skips its own
-    /// tint the same way.
+    /// Whether `material`'s icon stack carries its own colors, so MaterialLib draws every layer untinted. This holds
+    /// for resource-pack override art (see [TextureSet]) and for art baked through the material's palette
+    /// ([PaletteRef]). A caller compositing the icon itself skips its own tint the same way.
     @SideOnly(Side.CLIENT)
-    public boolean hasOverrideIcon(Material material) {
-        return icons.isOverride(material.getIndex());
-    }
-
-    /// Whether `material`'s icon was baked through its palette png, so every layer already carries its final colors. A
-    /// caller compositing the icon itself skips its own tint, as for [#hasOverrideIcon].
-    @SideOnly(Side.CLIENT)
-    public boolean hasPaletteBakedIcon(Material material) {
-        return icons.isPaletteBaked(material.getIndex());
+    public boolean drawsUntinted(Material material) {
+        return icons.drawsUntinted(material.getIndex());
     }
 
     /// The color of the stack's material at layer `renderPass`; see [#getMaterialLayerColor]. White for a damage

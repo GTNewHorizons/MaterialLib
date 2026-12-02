@@ -101,7 +101,8 @@ nothing, but can still be the last entry used as the fallback.
 
 In either system, individual Shapes of a specific Material can
 be given custom textures through textures at
-`assets/materiallib/textures/<items|blocks>/mloverrides/<material>/<shape>.png`.
+`assets/<modid>/textures/<items|blocks>/mloverrides/<material>/<shape>.png`,
+where `<modid>` is the Material's modid.
 Names match by exact case. An override is not tinted or
 palette-colored. Overrides can also replace layer and overlay
 textures.

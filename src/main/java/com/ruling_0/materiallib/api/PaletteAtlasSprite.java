@@ -73,15 +73,15 @@ final class PaletteAtlasSprite extends TextureAtlasSprite {
         try {
             PaletteArt.Texture base = art.get(manager, PaletteArt.location(isItem, basePath));
             boolean countUnmatched = MaterialLib.LOG.isDebugEnabled();
-            int[] pixels = PaletteBaker.bake(base.indexed(), palette);
-            int unmatched = countUnmatched ? PaletteBaker.unmatched(base.indexed(), palette) : 0;
+            int[] pixels = PaletteBaker.bake(base.argb(), palette);
+            int unmatched = countUnmatched ? PaletteBaker.unmatched(base.argb(), palette) : 0;
             for (String layerPath : layerPaths) {
                 PaletteArt.Texture layer = art.get(manager, PaletteArt.location(isItem, layerPath));
-                PaletteBaker.compositeOver(pixels, PaletteBaker.bake(layer.indexed(), palette));
-                if (countUnmatched) unmatched += PaletteBaker.unmatched(layer.indexed(), palette);
+                PaletteBaker.compositeOver(pixels, PaletteBaker.bake(layer.argb(), palette));
+                if (countUnmatched) unmatched += PaletteBaker.unmatched(layer.argb(), palette);
             }
             if (unmatched > 0) {
-                MaterialLib.LOG.debug("{} HSV values in {}'s art match no index row of its palette", unmatched,
+                MaterialLib.LOG.debug("{} colors in {}'s art match no key row of its palette", unmatched,
                     getIconName());
             }
             if (overlayPath != null) {

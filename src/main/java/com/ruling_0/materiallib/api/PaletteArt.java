@@ -38,9 +38,8 @@ import cpw.mods.fml.relauncher.SideOnly;
 @SideOnly(Side.CLIENT)
 final class PaletteArt {
 
-    /// A texture's pixels, their HSV values, and its animation metadata, if any.
-    record Texture(int width, int height, int[] argb, PaletteBaker.IndexedImage indexed,
-                   AnimationMetadataSection animation) {}
+    /// A texture's pixels and its animation metadata, if any.
+    record Texture(int width, int height, int[] argb, AnimationMetadataSection animation) {}
 
     /// Whether a stack bakes into one sprite, the numbered layer paths kept, in draw order, and the overlay path when
     /// the overlay is usable, else null.
@@ -135,8 +134,7 @@ final class PaletteArt {
         int width = image.getWidth();
         int height = image.getHeight();
         int[] argb = argb(image);
-        return new Texture(width, height, argb, PaletteBaker.index(argb, width, height),
-            (AnimationMetadataSection) resource.getMetadata("animation"));
+        return new Texture(width, height, argb, (AnimationMetadataSection) resource.getMetadata("animation"));
     }
 
     /// The pixels of `image` as ARGB, row by row. Gray samples are read as stored, keeping the high byte of a 16-bit

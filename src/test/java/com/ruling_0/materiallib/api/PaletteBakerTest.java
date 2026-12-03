@@ -2,21 +2,20 @@ package com.ruling_0.materiallib.api;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
-
-import com.ruling_0.materiallib.api.PaletteBaker.IndexedImage;
 
 import org.junit.jupiter.api.Test;
 
-/// Pins the recoloring [PaletteBaker] performs: art and index pixels matching by HSV value, the last entry taking every
-/// unlisted value, which alpha a baked pixel keeps, how palette rows are read, and the blend that flattens layers.
+/// Pins the recoloring [PaletteBaker] performs: art and key pixels matching by exact RGB, the last entry taking every
+/// unlisted color, which alpha a baked pixel keeps, how palette rows are read, and the blend that flattens layers.
 class PaletteBakerTest {
 
     private static final int RED = 0xFFAA0000;
     private static final int GREEN = 0xFF00BB00;
     private static final int BLUE = 0xFF0000CC;
 
-    /// A two-column palette png's pixels, one {index, color} pair per row.
+    /// A two-column palette png's pixels, one {key, color} pair per row.
     private static PaletteBaker.Palette palette(int[]... rows) {
         int[] argb = new int[rows.length * 2];
         for (int row = 0; row < rows.length; row++) {
@@ -26,48 +25,47 @@ class PaletteBakerTest {
         return PaletteBaker.palette(argb, 2, rows.length);
     }
 
-    /// Each pixel takes the color of the row indexing its HSV value, and a value that no row indexes takes the last
-    /// entry.
+    /// Each pixel takes the color of the row keying its color, and a color that no row keys takes the last entry.
     @Test
-    void pixelsTakeTheColorOfTheirIndexRowAndUnlistedHsvValuesTheLastEntry() {
-        IndexedImage art = PaletteBaker.index(new int[] { 0xFFFFFFFF, 0xFF808080, 0xFF202020, 0xFF7F7F7F }, 2, 2);
+    void pixelsTakeTheColorOfTheirKeyRowAndUnlistedColorsTheLastEntry() {
+        int[] art = { 0xFFFFFFFF, 0xFF808080, 0xFF202020, 0xFF7F7F7F };
         PaletteBaker.Palette palette = palette(new int[] { 0xFF202020, RED }, new int[] { 0xFFFFFFFF, GREEN },
             new int[] { 0xFF808080, BLUE });
 
         assertArrayEquals(new int[] { GREEN, BLUE, RED, BLUE }, PaletteBaker.bake(art, palette));
     }
 
-    /// Art and index pixels reduce to their brightest channel, so a channel off by a unit still finds its row, and
-    /// hue never separates two pixels of one HSV value.
+    /// Art and key pixels match by exact RGB, so a channel off by a unit, or another hue of the same brightness, falls
+    /// to the last entry.
     @Test
-    void pixelsMatchByTheirBrightestChannel() {
-        IndexedImage art = PaletteBaker.index(new int[] { 0xFF909190, 0xFF919191, 0xFF0000FF }, 3, 1);
-        PaletteBaker.Palette palette = palette(new int[] { 0xFF919091, RED }, new int[] { 0xFFFFFFFF, BLUE },
-            new int[] { 0xFF000000, GREEN });
+    void pixelsMatchByExactRgb() {
+        int[] art = { 0xFF919191, 0xFF919190, 0xFF0000FF };
+        PaletteBaker.Palette palette = palette(new int[] { 0xFF919191, RED }, new int[] { 0xFFFF0000, GREEN },
+            new int[] { 0xFF000000, BLUE });
 
-        assertArrayEquals(new int[] { RED, RED, BLUE }, PaletteBaker.bake(art, palette));
+        assertArrayEquals(new int[] { RED, BLUE, BLUE }, PaletteBaker.bake(art, palette));
     }
 
     /// The palette decides color and the art decides alpha, so partially transparent art bakes just as transparent
-    /// and a fully transparent pixel stays clear. An index pixel's alpha takes no part in matching.
+    /// and a fully transparent pixel stays clear. A key pixel's alpha takes no part in matching.
     @Test
     void matchingIgnoresAlphaAndThePixelKeepsTheArtAlpha() {
-        IndexedImage art = PaletteBaker.index(new int[] { 0x80FFFFFF, 0x00FFFFFF }, 2, 1);
+        int[] art = { 0x80FFFFFF, 0x00FFFFFF };
         PaletteBaker.Palette palette = palette(new int[] { 0x40FFFFFF, 0x11AA0000 }, new int[] { 0xFF000000, GREEN });
 
         assertArrayEquals(new int[] { 0x80AA0000, 0 }, PaletteBaker.bake(art, palette));
     }
 
-    /// The first row wins a repeated HSV value, a transparent index pixel matches nothing but can still be the default,
-    /// and trailing rows with a transparent color are not entries.
+    /// The first row wins a repeated key, a transparent key pixel matches nothing but can still be the default, and
+    /// trailing rows with a transparent color are not entries.
     @Test
     void paletteRowsReadTopToBottom() {
-        PaletteBaker.Palette palette = palette(new int[] { 0xFFFFFFFF, RED }, new int[] { 0xFFFFFFFE, GREEN },
-            new int[] { 0, BLUE }, new int[] { 0xFF808080, 0 });
+        PaletteBaker.Palette palette = palette(new int[] { 0xFFFFFFFF, RED }, new int[] { 0xFFFFFFFF, GREEN },
+            new int[] { 0x00202020, BLUE }, new int[] { 0xFF808080, 0 });
 
-        assertEquals(RED & 0xFFFFFF, palette.color(255));
-        assertEquals(BLUE & 0xFFFFFF, palette.color(0));
-        assertEquals(BLUE & 0xFFFFFF, palette.color(128));
+        assertEquals(RED & 0xFFFFFF, palette.color(0xFFFFFF));
+        assertFalse(palette.indexes(0x202020));
+        assertEquals(BLUE & 0xFFFFFF, palette.color(0x808080));
     }
 
     /// A png without both columns, or whose color column is empty, has no palette and leaves its material tinted.

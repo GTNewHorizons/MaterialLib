@@ -1,50 +1,38 @@
 package com.ruling_0.materiallib.api;
 
 import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.TreeMap;
 
 /// Recolors shape art through a palette and flattens layers. The README describes the palette format.
 final class PaletteBaker {
 
-    private static final int HSV_VALUES = 256;
-
     private PaletteBaker() {}
 
-    /// Art reduced to HSV values: `hsvValues` holds each pixel's [#hsvValue], or -1 where the pixel is fully
-    /// transparent, and `alphas` holds each pixel's alpha.
-    record IndexedImage(int width, int height, int[] hsvValues, int[] alphas) {}
-
-    /// A palette png read into a color for every HSV value. Built through [PaletteBaker#palette].
+    /// A palette png read into the color for each key. Built through [PaletteBaker#palette].
     static final class Palette {
 
+        private final int[] keys;
         private final int[] colors;
-        private final boolean[] indexed;
+        private final int fallback;
 
-        private Palette(int[] colors, boolean[] indexed) {
+        private Palette(int[] keys, int[] colors, int fallback) {
+            this.keys = keys;
             this.colors = colors;
-            this.indexed = indexed;
+            this.fallback = fallback;
         }
 
-        /// The `0xRRGGBB` color for pixels with HSV value `hsvValue`.
-        int color(int hsvValue) {
-            return colors[hsvValue];
+        /// The `0xRRGGBB` color for art pixels of color `rgb`, given as `0xRRGGBB`.
+        int color(int rgb) {
+            int row = Arrays.binarySearch(keys, rgb);
+            return row >= 0 ? colors[row] : fallback;
         }
 
-        /// Whether some row's index pixel has HSV value `hsvValue`.
-        boolean indexes(int hsvValue) {
-            return indexed[hsvValue];
+        /// Whether some row's key pixel has color `rgb`, given as `0xRRGGBB`.
+        boolean indexes(int rgb) {
+            return Arrays.binarySearch(keys, rgb) >= 0;
         }
-    }
-
-    /// Reduces every pixel of `argb` to its HSV value.
-    static IndexedImage index(int[] argb, int width, int height) {
-        int[] hsvValues = new int[argb.length];
-        int[] alphas = new int[argb.length];
-        for (int i = 0; i < argb.length; i++) {
-            int alpha = argb[i] >>> 24;
-            alphas[i] = alpha;
-            hsvValues[i] = alpha == 0 ? -1 : hsvValue(argb[i]);
-        }
-        return new IndexedImage(width, height, hsvValues, alphas);
     }
 
     /// The palette in a png's first two columns, or null when the png is narrower than two columns or holds no entries.
@@ -55,49 +43,38 @@ final class PaletteBaker {
             entries--;
         }
         if (entries == 0) return null;
-        int[] colors = new int[HSV_VALUES];
-        Arrays.fill(colors, argb[(entries - 1) * width + 1] & 0xFFFFFF);
-        boolean[] indexed = new boolean[HSV_VALUES];
+        TreeMap<Integer, Integer> rows = new TreeMap<>();
         for (int row = 0; row < entries; row++) {
-            int index = argb[row * width];
-            if ((index >>> 24) == 0) continue;
-            int hsvValue = hsvValue(index);
-            if (indexed[hsvValue]) continue;
-            indexed[hsvValue] = true;
-            colors[hsvValue] = argb[row * width + 1] & 0xFFFFFF;
+            int key = argb[row * width];
+            if ((key >>> 24) == 0) continue;
+            rows.putIfAbsent(key & 0xFFFFFF, argb[row * width + 1] & 0xFFFFFF);
         }
-        return new Palette(colors, indexed);
+        int[] keys = rows.keySet().stream().mapToInt(Integer::intValue).toArray();
+        int[] colors = rows.values().stream().mapToInt(Integer::intValue).toArray();
+        return new Palette(keys, colors, argb[(entries - 1) * width + 1] & 0xFFFFFF);
     }
 
     /// Recolors `art` through `palette`. Each pixel keeps the art's alpha, and a fully transparent pixel stays fully
     /// transparent.
-    static int[] bake(IndexedImage art, Palette palette) {
-        int[] hsvValues = art.hsvValues();
-        int[] alphas = art.alphas();
-        int[] baked = new int[hsvValues.length];
+    static int[] bake(int[] art, Palette palette) {
+        int[] baked = new int[art.length];
         for (int i = 0; i < baked.length; i++) {
-            int hsvValue = hsvValues[i];
-            if (hsvValue < 0) continue;
-            baked[i] = (alphas[i] << 24) | palette.color(hsvValue);
+            int alpha = art[i] >>> 24;
+            if (alpha == 0) continue;
+            baked[i] = (alpha << 24) | palette.color(art[i] & 0xFFFFFF);
         }
         return baked;
     }
 
-    /// The number of distinct HSV values in `art` that no row of `palette` indexes.
-    static int unmatched(IndexedImage art, Palette palette) {
-        boolean[] seen = new boolean[HSV_VALUES];
+    /// The number of distinct colors among the visible pixels of `art` that no row of `palette` indexes.
+    static int unmatched(int[] art, Palette palette) {
+        Set<Integer> seen = new HashSet<>();
         int unmatched = 0;
-        for (int hsvValue : art.hsvValues()) {
-            if (hsvValue < 0 || seen[hsvValue]) continue;
-            seen[hsvValue] = true;
-            if (!palette.indexes(hsvValue)) unmatched++;
+        for (int pixel : art) {
+            if ((pixel >>> 24) == 0 || !seen.add(pixel & 0xFFFFFF)) continue;
+            if (!palette.indexes(pixel & 0xFFFFFF)) unmatched++;
         }
         return unmatched;
-    }
-
-    /// The HSV value of `argb`: its brightest channel.
-    static int hsvValue(int argb) {
-        return Math.max(Math.max((argb >> 16) & 0xFF, (argb >> 8) & 0xFF), argb & 0xFF);
     }
 
     /// Draws `src` over `dst` in place, leaving `dst` holding the flattened result. Both arrays cover the same

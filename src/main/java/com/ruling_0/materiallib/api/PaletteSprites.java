@@ -108,7 +108,7 @@ public final class PaletteSprites {
             PaletteBaker.Palette read = PaletteBaker.palette(PaletteArt.argb(image), image.getWidth(),
                 image.getHeight());
             if (read != null) return Optional.of(new MaterialPalette(palette, read));
-            MaterialLib.LOG.warn("Palette {} needs an index column and a color column with at least one entry",
+            MaterialLib.LOG.warn("Palette {} needs a key column and a color column with at least one entry",
                 palette.png());
         }
         catch (IOException e) {

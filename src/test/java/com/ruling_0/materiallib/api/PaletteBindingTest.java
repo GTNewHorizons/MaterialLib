@@ -56,7 +56,7 @@ class PaletteBindingTest {
         assertEquals(0xFFFFFFFF, icons.layerColor(material, 0));
 
         assertEquals(1, binder.calls.size());
-        assertEquals(new BakeCall(true, new ShapeIcons.StackPaths(base, List.of(layer), overlay), material),
+        assertEquals(new BakeCall(true, new ShapeIcons.StackPaths(base, List.of(layer), null, overlay), material),
             binder.calls.get(0));
     }
 

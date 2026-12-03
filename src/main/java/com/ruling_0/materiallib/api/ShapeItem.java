@@ -215,12 +215,18 @@ public class ShapeItem extends Item implements BackedShape {
     }
 
     /// The ARGB tint `material`'s layer `layer` takes on this shape: [StandardProperties#TINT] for layer 0 and the
-    /// [StandardProperties#LAYER_TINTS] element for a later one. White for the trailing `_OVERLAY` layer, for a
-    /// layer the list codes no element for, and for every layer of a stack that [#drawsUntinted]. A caller
-    /// compositing the icon itself applies this per layer.
+    /// `_TOP` layer, and the [StandardProperties#LAYER_TINTS] element for a numbered layer. White for the trailing
+    /// `_OVERLAY` layer, for a layer the list codes no element for, and for every layer of a stack that
+    /// [#drawsUntinted]. A caller compositing the icon itself applies this per layer.
     @SideOnly(Side.CLIENT)
     public int getMaterialLayerColor(Material material, int layer) {
         return icons.layerColor(material, layer);
+    }
+
+    /// Whether `material`'s layer `layer` takes the base's tint on this shape: layer 0 and the `_TOP` layer.
+    @SideOnly(Side.CLIENT)
+    boolean takesBaseTint(Material material, int layer) {
+        return icons.takesBaseTint(material.getIndex(), layer);
     }
 
     /// Whether `material`'s icon stack carries its own colors, so MaterialLib draws every layer untinted. This holds

@@ -82,12 +82,12 @@ the conflict resolution.
 ## Textures
 There are two supported texture systems. Both rely on
 `TextureSet`s. A `TextureSet` defines the textures for Shapes,
-with a base, layers that are recolored above it, and a final
-untinted overlay texture.
+with a base, layers that are recolored above it, a top layer
+recolored like the base, and a final untinted overlay texture.
 - **Tinting:** Materials all carry a `TINT` Property, which
-tints the base layer of their Shapes. Layers are tinted by a
-`LAYER_TINTS` property. Layers without a matching tint are
-untinted.
+tints the base and top layers of their Shapes. Layers are
+tinted by a `LAYER_TINTS` property. Layers without a matching
+tint are untinted.
 - **Palettes:** Palette PNGs can be provided for Materials,
 which will then be used instead of tinting for items and blocks.
 The palette must have two columns of pixels. The first column
@@ -104,21 +104,22 @@ be given custom textures through textures at
 `assets/<modid>/textures/<items|blocks>/mloverrides/<material>/<shape>.png`,
 where `<modid>` is the Material's modid.
 Names match by exact case. An override is not tinted or
-palette-colored. Overrides can also replace layer and overlay
-textures.
+palette-colored. Overrides can also replace layer, top and
+overlay textures.
 
 > [!NOTE]
 >
 > MaterialLib's textures rely on specific file paths.
 > - TextureSet paths are
-> `assets/<modid>/textures/<items|blocks>/materials/<set>/<shape>[_LAYER<n>|_OVERLAY].png`,
-> where n is the nth layer, starting at 1. Fluids read from
-> `blocks`.
+> `assets/<modid>/textures/<items|blocks>/materials/<set>/<shape>[_LAYER<n>|_TOP|_OVERLAY].png`,
+> where n is the nth layer, starting at 1. They draw in the
+> order base, `_LAYER1` to `_LAYER<n>`, `_TOP`, `_OVERLAY`.
+> Fluids read from `blocks`.
 > - Palettes are placed in
 > `assets/<modid>/textures/palettes/<MaterialName>.png`,
 > matching the name's case.
 > - Shape textures may be animated with standard `.mcmeta`
-> files. The base, layer, and overlay textures of a Shape,
+> files. The base, layer, top, and overlay textures of a Shape,
 > whether from a texture set or an override, **_do not_** need
 > to match each other's frames or speed.
 

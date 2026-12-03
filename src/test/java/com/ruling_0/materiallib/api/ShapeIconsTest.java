@@ -262,25 +262,32 @@ class ShapeIconsTest {
         assertSame(register.registered.get(override + ShapeIcons.LAYER_SUFFIX + 1), icons.layer(index, 1));
     }
 
-    /// The trailing `_OVERLAY` layer draws untinted even where [StandardProperties#LAYER_TINTS] codes an element at
-    /// its index, while a numbered layer takes its coded element and layer 0 takes [StandardProperties#TINT].
+    /// The stack binds base, numbered layers, `_TOP`, then `_OVERLAY`. Layer 0 and `_TOP` take
+    /// [StandardProperties#TINT], a numbered layer takes its coded [StandardProperties#LAYER_TINTS] element, and the
+    /// trailing `_OVERLAY` draws untinted even where the list codes an element at its index.
     @Test
-    void anOverlayLayerReportsWhiteWhileANumberedLayerReportsItsCodedTint() {
+    void stackLayersBindInOrderAndReportTheirTints() {
         Map<Property<?>, Object> properties = Map.of(StandardProperties.TEXTURE_SET, setA,
-            StandardProperties.TINT, 0xFFFFCC00, StandardProperties.LAYER_TINTS, List.of(0xFF00FF00, 0xFF0000FF));
+            StandardProperties.TINT, 0xFFFFCC00, StandardProperties.LAYER_TINTS,
+            List.of(0xFF00FF00, 0xFF0000FF, 0xFFFF0000));
         Material material = new Material(registry, "testmod", "Testlayered", properties, Set.of(), List.of());
         registry.register(material);
         registry.resolve();
         String base = setA.iconPath("gear");
-        Set<String> art = Set.of(base, base + ShapeIcons.LAYER_SUFFIX + 1, base + ShapeIcons.OVERLAY_SUFFIX);
+        String top = base + ShapeIcons.TOP_SUFFIX;
+        Set<String> art = Set.of(base, base + ShapeIcons.LAYER_SUFFIX + 1, top, base + ShapeIcons.OVERLAY_SUFFIX);
+        int index = material.getIndex();
 
         ShapeIcons icons = new ShapeIcons(true, art::contains);
         icons.bind(register, new Material[] { material }, "gear");
 
-        assertTrue(icons.isOverlayLayer(material.getIndex(), 2));
+        assertEquals(4, icons.layerCount(index));
+        assertSame(register.registered.get(top), icons.layer(index, 2));
+        assertTrue(icons.isOverlayLayer(index, 3));
         assertEquals(0xFFFFCC00, icons.layerColor(material, 0));
         assertEquals(0xFF00FF00, icons.layerColor(material, 1));
-        assertEquals(0xFFFFFFFF, icons.layerColor(material, 2));
+        assertEquals(0xFFFFCC00, icons.layerColor(material, 2));
+        assertEquals(0xFFFFFFFF, icons.layerColor(material, 3));
     }
 
     private Material declareMaterial(String modid, String name, TextureSet textureSet, List<TextureSet> fallbacks) {

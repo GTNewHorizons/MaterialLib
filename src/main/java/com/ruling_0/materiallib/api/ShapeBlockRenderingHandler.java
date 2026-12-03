@@ -86,12 +86,8 @@ public final class ShapeBlockRenderingHandler implements ISimpleBlockRenderingHa
                                                     int metadata) {
         for (int layer = 0, layers = shape.materialLayerCount(metadata); layer < layers; layer++) {
             drawInventoryLayer(renderer, tessellator, shape, shape.materialLayer(metadata, layer),
-                layerColor(shape, metadata, layer));
+                shape.layerTint(metadata, layer));
         }
-    }
-
-    private static int layerColor(ShapeBlock shape, int meta, int layer) {
-        return layer == 0 ? shape.tintFor(meta) : shape.layerTint(meta, layer);
     }
 
     private static void drawInventoryLayer(RenderBlocks renderer, Tessellator tessellator, ShapeBlock shape,
@@ -132,7 +128,7 @@ public final class ShapeBlockRenderingHandler implements ISimpleBlockRenderingHa
         if (emissive && !Config.renderEmissiveLayers) return rendered;
         for (int layer = 0, layers = shape.materialLayerCount(meta); layer < layers; layer++) {
             IIcon icon = shape.materialLayer(meta, layer);
-            int color = layerColor(shape, meta, layer);
+            int color = shape.layerTint(meta, layer);
             boolean drawn = emissive ? drawEmissiveLayer(renderer, world, shape, x, y, z, icon, color) :
                 drawWorldLayer(renderer, shape, x, y, z, icon, color);
             if (base == null && layer == 0) rendered = drawn;

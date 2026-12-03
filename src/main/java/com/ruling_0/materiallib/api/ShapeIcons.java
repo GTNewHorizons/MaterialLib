@@ -33,6 +33,10 @@ final class ShapeIcons {
     /// The suffix marking a shape texture's companion overlay layer, appended to the base icon path.
     static final String OVERLAY_SUFFIX = "_OVERLAY";
 
+    /// The suffix marking a shape texture's companion top layer, appended to the base icon path. The top layer draws
+    /// over the numbered layers and under the overlay.
+    static final String TOP_SUFFIX = "_TOP";
+
     /// The suffix marking one numbered layer of a shape texture, appended to the base icon path together with the
     /// layer's 1-based number.
     static final String LAYER_SUFFIX = "_LAYER";
@@ -40,9 +44,18 @@ final class ShapeIcons {
     /// The directory holding resource-pack override art inside a material's mod domain; see [#overridePath].
     static final String OVERRIDE_DIR = "mloverrides/";
 
-    /// The texture paths of one material's stack, in draw order: the resolved base, the numbered layers above it, and
-    /// the `_OVERLAY`. `overlay` is null when the stack has no `_OVERLAY`.
-    record StackPaths(String base, List<String> layers, String overlay) {}
+    /// The texture paths of one material's stack, in draw order: the resolved base, the numbered layers above it, the
+    /// `_TOP` and the `_OVERLAY`. `top` and `overlay` are null when the stack lacks that layer.
+    record StackPaths(String base, List<String> layers, String top, String overlay) {
+
+        /// The layers above the base that a palette recolors, in draw order: the numbered layers, then the `_TOP`.
+        List<String> paletteLayers() {
+            if (top == null) return layers;
+            List<String> paletteLayers = new ObjectArrayList<>(layers);
+            paletteLayers.add(top);
+            return paletteLayers;
+        }
+    }
 
     /// The icons baked for one stack, in draw order, and whether the last of them is the uncolored `_OVERLAY`. More
     /// than one icon means the stack draws in passes.
@@ -55,6 +68,7 @@ final class ShapeIcons {
     }
 
     private final Int2ObjectMap<IIcon[]> layersByIndex = new Int2ObjectOpenHashMap<>();
+    private final IntOpenHashSet topIndices = new IntOpenHashSet();
     private final IntOpenHashSet overlayIndices = new IntOpenHashSet();
     private final IntOpenHashSet overrideIndices = new IntOpenHashSet();
     private final IntOpenHashSet paletteIndices = new IntOpenHashSet();
@@ -146,6 +160,7 @@ final class ShapeIcons {
     /// See [MaterialLibClient#deferIconBinding].
     void bindPlaceholder(IIconRegister register) {
         layersByIndex.clear();
+        topIndices.clear();
         overlayIndices.clear();
         overrideIndices.clear();
         paletteIndices.clear();
@@ -187,6 +202,13 @@ final class ShapeIcons {
         return overlayIndices.contains(index) && layer == layerCount(index) - 1;
     }
 
+    /// Whether `layer` of a material index's stack takes the base's tint: the base itself and the `_TOP` layer.
+    boolean takesBaseTint(int index, int layer) {
+        if (layer == 0) return true;
+        int top = layerCount(index) - (overlayIndices.contains(index) ? 2 : 1);
+        return topIndices.contains(index) && layer == top;
+    }
+
     /// Whether the icon bound for a material index came from the resource-pack override location.
     boolean isOverride(int index) {
         return overrideIndices.contains(index);
@@ -206,7 +228,7 @@ final class ShapeIcons {
     int layerColor(Material material, int layer) {
         int index = material.getIndex();
         if (drawsUntinted(index)) return 0xFFFFFFFF;
-        if (layer == 0) return MaterialTints.color(material, StandardProperties.TINT);
+        if (takesBaseTint(index, layer)) return MaterialTints.color(material, StandardProperties.TINT);
         if (isOverlayLayer(index, layer)) return 0xFFFFFFFF;
         return MaterialTints.layerColor(material, layer);
     }
@@ -281,8 +303,8 @@ final class ShapeIcons {
         return null;
     }
 
-    /// The art of the layer stack rooted at `path`, probing the numbered layers upward from 1 until one is absent
-    /// and then the overlay; see [TextureSet] for the files it is built from.
+    /// The art of the layer stack rooted at `path`, probing the numbered layers upward from 1 until one is absent,
+    /// then the top layer and the overlay; see [TextureSet] for the files it is built from.
     private StackPaths discoverStack(String path) {
         List<String> layers = new ObjectArrayList<>();
         for (int number = 1;; number++) {
@@ -290,8 +312,9 @@ final class ShapeIcons {
             if (!checkResLoc(layerPath)) break;
             layers.add(layerPath);
         }
+        String top = path + TOP_SUFFIX;
         String overlay = path + OVERLAY_SUFFIX;
-        return new StackPaths(path, layers, checkResLoc(overlay) ? overlay : null);
+        return new StackPaths(path, layers, checkResLoc(top) ? top : null, checkResLoc(overlay) ? overlay : null);
     }
 
     /// Registers `stack`'s art for a material index and returns its icons in draw order.
@@ -300,6 +323,10 @@ final class ShapeIcons {
         layers.add(register.registerIcon(stack.base()));
         for (String layerPath : stack.layers()) {
             layers.add(register.registerIcon(layerPath));
+        }
+        if (stack.top() != null) {
+            layers.add(register.registerIcon(stack.top()));
+            topIndices.add(index);
         }
         if (stack.overlay() != null) {
             layers.add(register.registerIcon(stack.overlay()));

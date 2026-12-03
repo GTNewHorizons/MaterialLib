@@ -22,9 +22,9 @@ import cpw.mods.fml.relauncher.SideOnly;
 /// the registry enforces that at resolve.
 ///
 /// Renders the untinted container base first, then the fluid fill over it -- the texture set's texture for this
-/// shape, one pass per icon layer as [ShapeItem] draws it. The fill's first layer takes
+/// shape, one pass per icon layer as [ShapeItem] draws it. The fill's first layer and its `_TOP` layer take
 /// [StandardProperties#CELL_TINT] when the material sets it, or the fluid's fill tint (see [ShapeFluid#tintOf])
-/// otherwise. Every later fill layer takes the color [ShapeItem] gives it. The container looks the same for every
+/// otherwise. Every other fill layer takes the color [ShapeItem] gives it. The container looks the same for every
 /// material, so the empty texture is a property of the shape rather than of a texture set: it defaults to
 /// `<modid>:materials/<name>_empty` in the shape's own domain, or the path
 /// [FluidInContainerShapeBuilder#emptyIcon] sets. For a path naming no existing texture file, see
@@ -151,16 +151,16 @@ public class ShapeFluidInContainer extends ShapeItem {
         return emptyIcon;
     }
 
-    /// White for the container base's first pass, the fill tint (see the class doc) for the pass over it, and each
-    /// later fill layer's own color (see [ShapeItem#getColorFromItemStack]) for the passes after that. The fill's
-    /// first pass is white for a damage value carrying no live material and for a fill icon that [#drawsUntinted].
+    /// White for the container base's first pass, the fill tint (see the class doc) for the fill's first and `_TOP`
+    /// layers, and each other fill layer's own color (see [#getMaterialLayerColor]). Every fill pass is white for a
+    /// damage value carrying no live material and for a fill icon that [#drawsUntinted].
     @Override
     @SideOnly(Side.CLIENT)
     public int getColorFromItemStack(ItemStack stack, int renderPass) {
         if (renderPass == 0) return 0xFFFFFFFF;
-        if (renderPass > 1) return super.getColorFromItemStack(stack, renderPass - 1);
         Material material = ShapeText.materialFor(stack);
         if (material == null || drawsUntinted(material)) return 0xFFFFFFFF;
+        if (!takesBaseTint(material, renderPass - 1)) return getMaterialLayerColor(material, renderPass - 1);
         if (material.getProperty(StandardProperties.CELL_TINT) == null) return ShapeFluid.tintOf(material);
         return MaterialTints.color(material, StandardProperties.CELL_TINT);
     }

@@ -20,7 +20,8 @@ import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 /// [#get] and [#layer] never return null: an index that bound no icon resolves to the transparent [#EMPTY_ICON]
 /// placeholder. See [TextureSet] for the files a stack is built from and the tints its layers take. A resource-pack
 /// file at [#overridePath] reskins a single material, outranks every other source, and draws untinted
-/// ([#isOverride]). [#resolvePath] gives the full source order.
+/// ([#isOverride]). [#resolvePath] gives the full source order. Below the override, the base, the numbered layers as
+/// one group, the `_TOP` and the `_OVERLAY` each come from the first source carrying them.
 ///
 /// On a palette-enabled instance, a material with a palette png ([PaletteRef]) whose art resolved from a texture set
 /// binds the sprites from [PaletteSprites#bake] in place of the stack. Every layer then reports white from
@@ -138,7 +139,9 @@ final class ShapeIcons {
                 continue;
             }
             int index = material.getIndex();
-            StackPaths stack = discoverStack(path);
+            List<String> roots = isOverridePath(path) ? List.of(path) :
+                sourceRoots(material, shapeNameCandidates, ignored -> perMaterial);
+            StackPaths stack = discoverStack(path, roots);
             if (isOverridePath(path)) {
                 overrideIndices.add(index);
             }
@@ -256,65 +259,70 @@ final class ShapeIcons {
             String override = overridePath(material, shapeName);
             if (exists.test(override)) return override;
         }
-        if (perMaterialIconPath != null) {
-            String perMaterial = perMaterialIconPath.apply(material);
-            if (perMaterial != null && exists.test(perMaterial)) return perMaterial;
+        for (String root : sourceRoots(material, shapeNameCandidates, perMaterialIconPath)) {
+            if (exists.test(root)) return root;
         }
-        String path = resolveFromSets(
-            material.getProperty(StandardProperties.TEXTURE_SET),
-            material.getProperty(StandardProperties.FALLBACK_TEXTURE_SETS),
-            shapeNameCandidates,
-            exists);
-        if (path != null) return path;
+        return null;
+    }
+
+    /// The icon paths below the override that `material`'s art may sit at, in source order: `perMaterialIconPath`
+    /// when non-null, then each candidate name in [StandardProperties#TEXTURE_SET], in each
+    /// [StandardProperties#FALLBACK_TEXTURE_SETS] entry, and in the texture set and fallbacks of each unification
+    /// alternative.
+    private static List<String> sourceRoots(Material material, List<String> shapeNameCandidates,
+                                            Function<Material, String> perMaterialIconPath) {
+        List<String> roots = new ObjectArrayList<>();
+        String perMaterial = perMaterialIconPath != null ? perMaterialIconPath.apply(material) : null;
+        if (perMaterial != null) roots.add(perMaterial);
+        addSetRoots(roots, material.getProperty(StandardProperties.TEXTURE_SET),
+            material.getProperty(StandardProperties.FALLBACK_TEXTURE_SETS), shapeNameCandidates);
         for (Material alternative : material.getAlternatives()) {
-            path = resolveFromSets(
-                alternative.getPropertyIgnoreCanonical(StandardProperties.TEXTURE_SET),
-                alternative.getPropertyIgnoreCanonical(StandardProperties.FALLBACK_TEXTURE_SETS),
-                shapeNameCandidates,
-                exists);
-            if (path != null) return path;
+            addSetRoots(roots, alternative.getPropertyIgnoreCanonical(StandardProperties.TEXTURE_SET),
+                alternative.getPropertyIgnoreCanonical(StandardProperties.FALLBACK_TEXTURE_SETS), shapeNameCandidates);
         }
-        return null;
+        return roots;
     }
 
-    /// The icon path from the first of `textureSet` then `fallbacks` carrying a candidate name whose texture file
-    /// exists, or null when none does.
-    private static String resolveFromSets(TextureSet textureSet, List<TextureSet> fallbacks,
-                                          List<String> shapeNameCandidates, Predicate<String> exists) {
-        String path = resolveSet(textureSet, shapeNameCandidates, exists);
-        if (path != null) return path;
-        if (fallbacks == null) return null;
+    private static void addSetRoots(List<String> roots, TextureSet textureSet, List<TextureSet> fallbacks,
+                                    List<String> shapeNameCandidates) {
+        addSetRoots(roots, textureSet, shapeNameCandidates);
+        if (fallbacks == null) return;
         for (TextureSet fallback : fallbacks) {
-            path = resolveSet(fallback, shapeNameCandidates, exists);
-            if (path != null) return path;
+            addSetRoots(roots, fallback, shapeNameCandidates);
         }
-        return null;
     }
 
-    /// The icon path of the first candidate name whose texture file exists in `textureSet`, or null when
-    /// `textureSet` is null or carries none of them.
-    private static String resolveSet(TextureSet textureSet, List<String> shapeNameCandidates,
-                                     Predicate<String> exists) {
-        if (textureSet == null) return null;
+    private static void addSetRoots(List<String> roots, TextureSet textureSet, List<String> shapeNameCandidates) {
+        if (textureSet == null) return;
         for (String shapeName : shapeNameCandidates) {
-            String path = textureSet.iconPath(shapeName);
-            if (exists.test(path)) return path;
+            roots.add(textureSet.iconPath(shapeName));
         }
-        return null;
     }
 
-    /// The art of the layer stack rooted at `path`, probing the numbered layers upward from 1 until one is absent,
-    /// then the top layer and the overlay; see [TextureSet] for the files it is built from.
-    private StackPaths discoverStack(String path) {
+    /// The stack over the resolved `base`. The numbered layers come as one group from the first of `roots` carrying
+    /// `_LAYER1`, probed upward from 1 until a number is absent. The top layer and the overlay each come from the
+    /// first of `roots` carrying them. See [TextureSet] for the files a stack is built from.
+    private StackPaths discoverStack(String base, List<String> roots) {
         List<String> layers = new ObjectArrayList<>();
-        for (int number = 1;; number++) {
-            String layerPath = path + LAYER_SUFFIX + number;
-            if (!checkResLoc(layerPath)) break;
-            layers.add(layerPath);
+        String layerRoot = firstRootWith(roots, LAYER_SUFFIX + 1);
+        if (layerRoot != null) {
+            for (int number = 1;; number++) {
+                String layerPath = layerRoot + LAYER_SUFFIX + number;
+                if (!checkResLoc(layerPath)) break;
+                layers.add(layerPath);
+            }
         }
-        String top = path + TOP_SUFFIX;
-        String overlay = path + OVERLAY_SUFFIX;
-        return new StackPaths(path, layers, checkResLoc(top) ? top : null, checkResLoc(overlay) ? overlay : null);
+        String topRoot = firstRootWith(roots, TOP_SUFFIX);
+        String overlayRoot = firstRootWith(roots, OVERLAY_SUFFIX);
+        return new StackPaths(base, layers, topRoot != null ? topRoot + TOP_SUFFIX : null,
+            overlayRoot != null ? overlayRoot + OVERLAY_SUFFIX : null);
+    }
+
+    private String firstRootWith(List<String> roots, String suffix) {
+        for (String root : roots) {
+            if (checkResLoc(root + suffix)) return root;
+        }
+        return null;
     }
 
     /// Registers `stack`'s art for a material index and returns its icons in draw order.

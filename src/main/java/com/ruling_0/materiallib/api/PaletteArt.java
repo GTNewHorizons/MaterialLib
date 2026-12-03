@@ -45,6 +45,8 @@ final class PaletteArt {
     /// overlay path when the overlay is usable, else null.
     record Layout(boolean flattened, List<String> layers, String overlay) {}
 
+    private record LayoutKey(boolean isItem, ShapeIcons.StackPaths stack) {}
+
     /// A texture acceptable to vanilla as a sprite, with animation frames.
     private record Usable(Texture texture, PaletteAnimation.Track track) {
 
@@ -56,7 +58,7 @@ final class PaletteArt {
 
     private final Map<ResourceLocation, Texture> textures = new ConcurrentHashMap<>();
     private final Map<ResourceLocation, IOException> failures = new ConcurrentHashMap<>();
-    private final Map<String, Layout> layouts = new ConcurrentHashMap<>();
+    private final Map<LayoutKey, Layout> layouts = new ConcurrentHashMap<>();
 
     /// The texture at `location`, read from `manager` on first request. A texture that could not be read throws
     /// the same exception on every request.
@@ -80,8 +82,7 @@ final class PaletteArt {
     /// cannot be read, or that vanilla would refuse as a sprite, is left out. Such a base yields a flattened layout
     /// with no layers and no overlay.
     Layout layout(IResourceManager manager, boolean isItem, ShapeIcons.StackPaths stack) {
-        String key = (isItem ? "items:" : "blocks:") + stack.base();
-        return layouts.computeIfAbsent(key, ignored -> findLayout(manager, isItem, stack));
+        return layouts.computeIfAbsent(new LayoutKey(isItem, stack), ignored -> findLayout(manager, isItem, stack));
     }
 
     /// The complete location of the texture at icon path `path` on the item atlas when `isItem`, the block atlas

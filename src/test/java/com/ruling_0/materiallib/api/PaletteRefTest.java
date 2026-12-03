@@ -32,12 +32,15 @@ class PaletteRefTest {
         assertNull(PaletteRef.find(owner, location -> false));
     }
 
-    /// The resolved path's ':' becomes a '/', leaving the baked name the one colon a ResourceLocation allows.
+    /// Every flattened path's ':' becomes a '/', leaving the baked name the one colon a ResourceLocation allows. The
+    /// name carries every path, so stacks sharing a base but drawing parts from different texture sets bake apart.
     @Test
-    void theBakedNameFoldsTheResolvedPathIntoOneResourceLocation() {
+    void theBakedNameFoldsEveryFlattenedPathIntoOneResourceLocation() {
         PaletteRef palette = new PaletteRef("testmod", "Iron");
 
-        assertEquals("materiallib:mlbaked/examplemod/materials/dull/gear/testmod/Iron",
-            palette.bakedIconName("examplemod:materials/dull/gear"));
+        assertEquals(
+            "materiallib:mlbaked/examplemod/materials/dull/gear+examplemod/materials/shiny/gear_OVERLAY/testmod/Iron",
+            palette
+                .bakedIconName(List.of("examplemod:materials/dull/gear", "examplemod:materials/shiny/gear_OVERLAY")));
     }
 }

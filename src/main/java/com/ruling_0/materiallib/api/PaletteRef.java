@@ -1,5 +1,6 @@
 package com.ruling_0.materiallib.api;
 
+import java.util.List;
 import java.util.function.Predicate;
 
 import net.minecraft.util.ResourceLocation;
@@ -27,9 +28,9 @@ record PaletteRef(String modid, String name) {
         return new ResourceLocation(modid, "textures/palettes/" + name + ".png");
     }
 
-    /// The atlas name of the sprite baked from the art at `resolvedBasePath` through this palette. `mlbaked/` should
-    /// not match a file on disk, so the name always reaches the baking loader.
-    String bakedIconName(String resolvedBasePath) {
-        return MaterialLib.MODID + ":mlbaked/" + resolvedBasePath.replace(':', '/') + "/" + modid + "/" + name;
+    /// The atlas name of the sprite baked through this palette from the textures at `paths`, flattened in order.
+    /// `mlbaked/` should not match a file on disk, so the name always reaches the baking loader.
+    String bakedIconName(List<String> paths) {
+        return MaterialLib.MODID + ":mlbaked/" + String.join("+", paths).replace(':', '/') + "/" + modid + "/" + name;
     }
 }

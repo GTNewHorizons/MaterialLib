@@ -36,6 +36,19 @@ class PaletteLayoutTest {
         assertEquals(new PaletteArt.Layout(true, List.of(LAYER, TOP), OVERLAY), layout(List.of(LAYER), TOP, OVERLAY));
     }
 
+    /// Stacks sharing a base but not their other parts lay out apart.
+    @Test
+    void stacksSharingABaseLayOutApart() throws IOException {
+        serve(BASE, 1, 1, null);
+        serve(OVERLAY, 2, 2, null);
+        PaletteArt art = new PaletteArt();
+
+        assertEquals(new PaletteArt.Layout(true, List.of(), null),
+            art.layout(resources, true, new ShapeIcons.StackPaths(BASE, List.of(), null, null)));
+        assertEquals(new PaletteArt.Layout(false, List.of(), OVERLAY),
+            art.layout(resources, true, new ShapeIcons.StackPaths(BASE, List.of(), null, OVERLAY)));
+    }
+
     @Test
     void anOverlayOnItsOwnTimelineDrawsInPasses() throws IOException {
         serve(BASE, 1, 2, animation(20));

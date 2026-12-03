@@ -241,6 +241,55 @@ class ShapeIconsTest {
         assertTrue(icons.isOverlayLayer(index, 1));
     }
 
+    /// Each part comes from the first source and candidate name carrying it, whichever source won the base: here a
+    /// variant base from the texture set takes the plain-named `_TOP` beside it and the layers and variant overlay of
+    /// the fallback.
+    @Test
+    void partsMissingBesideTheBaseComeFromLaterSourcesAndCandidates() {
+        Material material = declareMaterial("testmod", "Testiron", setA, List.of(setB));
+        registry.resolve();
+        String base = setA.iconPath("gear_x");
+        String top = setA.iconPath("gear") + ShapeIcons.TOP_SUFFIX;
+        String layer = setB.iconPath("gear") + ShapeIcons.LAYER_SUFFIX + 1;
+        String overlay = setB.iconPath("gear_x") + ShapeIcons.OVERLAY_SUFFIX;
+        Set<String> art = Set.of(base, top, setB.iconPath("gear"), layer, overlay);
+        int index = material.getIndex();
+
+        ShapeIcons icons = new ShapeIcons(true, art::contains);
+        icons.bind(register, new Material[] { material }, List.of("gear_x", "gear"));
+
+        assertEquals(4, icons.layerCount(index));
+        assertSame(register.registered.get(base), icons.layer(index, 0));
+        assertSame(register.registered.get(layer), icons.layer(index, 1));
+        assertSame(register.registered.get(top), icons.layer(index, 2));
+        assertSame(register.registered.get(overlay), icons.layer(index, 3));
+        assertTrue(icons.isOverlayLayer(index, 3));
+    }
+
+    /// A set without the base still contributes its parts over a fallback's base. The numbered layers come as one
+    /// group, so the fallback's `_LAYER2` never stacks on the set's `_LAYER1`, while a part the set lacks still comes
+    /// from the fallback.
+    @Test
+    void aSetWithoutTheBaseDrawsItsPartsOverTheFallbacksBase() {
+        Material material = declareMaterial("testmod", "Testiron", setA, List.of(setB));
+        registry.resolve();
+        String base = setB.iconPath("gear");
+        String layer = setA.iconPath("gear") + ShapeIcons.LAYER_SUFFIX + 1;
+        String overlay = setA.iconPath("gear") + ShapeIcons.OVERLAY_SUFFIX;
+        Set<String> art = Set.of(layer, overlay, base, base + ShapeIcons.LAYER_SUFFIX + 1,
+            base + ShapeIcons.LAYER_SUFFIX + 2, base + ShapeIcons.TOP_SUFFIX);
+        int index = material.getIndex();
+
+        ShapeIcons icons = new ShapeIcons(true, art::contains);
+        icons.bind(register, new Material[] { material }, "gear");
+
+        assertEquals(4, icons.layerCount(index));
+        assertSame(register.registered.get(base), icons.layer(index, 0));
+        assertSame(register.registered.get(layer), icons.layer(index, 1));
+        assertSame(register.registered.get(base + ShapeIcons.TOP_SUFFIX), icons.layer(index, 2));
+        assertSame(register.registered.get(overlay), icons.layer(index, 3));
+    }
+
     /// A stack resolves at one location: an override's numbered layers come from the override root, not from the
     /// texture set the override outranks.
     @Test

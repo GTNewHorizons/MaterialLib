@@ -90,7 +90,11 @@ public final class PaletteSprites {
 
     private static IIcon sprite(TextureMap map, MaterialPalette palette, boolean isItem, String path,
                                 List<String> layers, String overlay) {
-        String name = palette.ref().bakedIconName(path);
+        List<String> paths = new ArrayList<>();
+        paths.add(path);
+        paths.addAll(layers);
+        if (overlay != null) paths.add(overlay);
+        String name = palette.ref().bakedIconName(paths);
         TextureAtlasSprite bound = map.getTextureExtry(name);
         if (bound != null) return bound;
         PaletteAtlasSprite sprite = new PaletteAtlasSprite(name, isItem, path, layers, overlay, palette.colors());

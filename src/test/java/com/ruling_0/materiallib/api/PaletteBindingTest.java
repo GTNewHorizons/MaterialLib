@@ -50,7 +50,7 @@ class PaletteBindingTest {
 
         assertTrue(icons.isPaletteBaked(index));
         assertEquals(1, icons.layerCount(index));
-        assertSame(register.registered.get(PaletteRef.find(material, location -> true).bakedIconName(base)),
+        assertSame(register.registered.get(PaletteRef.find(material, location -> true).bakedIconName(List.of(base))),
             icons.get(index));
         assertFalse(icons.isOverlayLayer(index, 0));
         assertEquals(0xFFFFFFFF, icons.layerColor(material, 0));
@@ -203,12 +203,12 @@ class PaletteBindingTest {
             PaletteRef palette = PaletteRef.find(material, location -> true);
             if (!passes) {
                 return new ShapeIcons.PaletteIcons(
-                    new IIcon[] { register.registerIcon(palette.bakedIconName(stack.base())) }, false);
+                    new IIcon[] { register.registerIcon(palette.bakedIconName(List.of(stack.base()))) }, false);
             }
             List<IIcon> icons = new ArrayList<>();
-            icons.add(register.registerIcon(palette.bakedIconName(stack.base())));
+            icons.add(register.registerIcon(palette.bakedIconName(List.of(stack.base()))));
             for (String layer : stack.layers()) {
-                icons.add(register.registerIcon(palette.bakedIconName(layer)));
+                icons.add(register.registerIcon(palette.bakedIconName(List.of(layer))));
             }
             boolean overlay = stack.overlay() != null;
             if (overlay) icons.add(register.registerIcon(stack.overlay()));

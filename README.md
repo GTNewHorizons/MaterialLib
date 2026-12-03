@@ -105,7 +105,8 @@ be given custom textures through textures at
 where `<modid>` is the Material's modid.
 Names match by exact case. An override is not tinted or
 palette-colored. Overrides can also replace layer, top and
-overlay textures.
+overlay textures. An override's stack never mixes with
+TextureSet art.
 
 > [!NOTE]
 >
@@ -114,7 +115,11 @@ overlay textures.
 > `assets/<modid>/textures/<items|blocks>/materials/<set>/<shape>[_LAYER<n>|_TOP|_OVERLAY].png`,
 > where n is the nth layer, starting at 1. They draw in the
 > order base, `_LAYER1` to `_LAYER<n>`, `_TOP`, `_OVERLAY`.
-> Fluids read from `blocks`.
+> Each part comes from the first TextureSet in the Material's
+> chain that has it, so a TextureSet may provide only layers,
+> a top or an overlay and use a fallback's base. Numbered
+> layers always come together from one TextureSet. Fluids read
+> from `blocks`.
 > - Palettes are placed in
 > `assets/<modid>/textures/palettes/<MaterialName>.png`,
 > matching the name's case.

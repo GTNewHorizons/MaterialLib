@@ -12,9 +12,9 @@ import cpw.mods.fml.relauncher.SideOnly;
 /// stack's NBT, or an extra face of a block the mod already owns.
 ///
 /// An icon set resolves icons the way a shape does (resource-pack overrides, texture sets and their fallbacks,
-/// unification alternatives, layer stacks), but backs no item or block. Its name is the `<shape>` its art is filed
-/// under in each texture set, as in `materials/<set>/<shape>.png`. A material with no such art anywhere in its
-/// texture-set chain binds the transparent placeholder.
+/// unification alternatives, layer stacks, palettes), but backs no item or block. Its name is the `<shape>` its
+/// art is filed under in each texture set, as in `materials/<set>/<shape>.png`. A material with no such art
+/// anywhere in its texture-set chain binds the transparent placeholder.
 ///
 /// Created through [MaterialLibClient#newIconSet] before the first texture stitch. Icons bind for every registered
 /// material when the chosen atlas stitches, and re-bind on every resource reload, so callers read the icon on each
@@ -45,7 +45,7 @@ public final class IconSet {
         this.modid = Names.validate("icon set modid", modid);
         this.name = Names.validate("icon set name", name);
         this.atlas = Objects.requireNonNull(atlas, "atlas must not be null");
-        this.icons = new ShapeIcons(atlas == Atlas.ITEMS);
+        this.icons = new ShapeIcons(atlas == Atlas.ITEMS, true);
     }
 
     /// The first layer of `material`'s icon stack, or the transparent placeholder when none resolved. Valid only

@@ -327,7 +327,7 @@ public class ShapeBlock extends Block implements BackedShape {
     }
 
     /// The ARGB tint `material`'s layer `layer` takes on this shape; see [ShapeItem#getMaterialLayerColor]. Layer 0
-    /// reports the material's [StandardProperties#TINT], not [StandardProperties#BLOCK_TINT].
+    /// and the `_TOP` layer report the material's [StandardProperties#TINT], not [StandardProperties#BLOCK_TINT].
     @SideOnly(Side.CLIENT)
     public int getMaterialLayerColor(Material material, int layer) {
         return icons.layerColor(material, layer);
@@ -379,11 +379,12 @@ public class ShapeBlock extends Block implements BackedShape {
         return MaterialTints.color(material, tint) & 0xFFFFFF;
     }
 
-    /// The RGB tint of a material icon layer above the first at the given metadata, or white when the metadata maps
-    /// to no live material; see [ShapeItem#getMaterialLayerColor] for the layer colors. Masked to 24 bits like
-    /// [#tintFor].
+    /// The RGB tint of a material icon layer at the given metadata, or white when the metadata maps to no live
+    /// material. The base and `_TOP` layers take [#tintFor]. Other layers take the colors of
+    /// [ShapeItem#getMaterialLayerColor], masked to 24 bits like [#tintFor].
     @SideOnly(Side.CLIENT)
     int layerTint(int meta, int layer) {
+        if (icons.takesBaseTint(meta, layer)) return tintFor(meta);
         Material material = MaterialRegistry.instance().getMaterialByIndex(meta);
         if (material == null) return 0xFFFFFF;
         return icons.layerColor(material, layer) & 0xFFFFFF;

@@ -51,7 +51,7 @@ public final class PaletteSprites {
 
     /// The icons that `material` binds for `stack`'s art, in draw order, or null when `register` is not a texture atlas
     /// or the material has no readable palette. A flattened stack binds one sprite. A stack drawn in passes binds a
-    /// sprite for its base and each numbered layer, then the overlay registered as on the tint path. Layers and an
+    /// sprite for its base and each layer above it, then the overlay registered as on the tint path. Layers and an
     /// overlay that [PaletteArt#layout] leaves out are not bound. A sprite already on the atlas under its
     /// [PaletteRef#bakedIconName] is reused.
     static ShapeIcons.PaletteIcons bake(IIconRegister register, boolean isItem, ShapeIcons.StackPaths stack,
@@ -90,7 +90,11 @@ public final class PaletteSprites {
 
     private static IIcon sprite(TextureMap map, MaterialPalette palette, boolean isItem, String path,
                                 List<String> layers, String overlay) {
-        String name = palette.ref().bakedIconName(path);
+        List<String> paths = new ArrayList<>();
+        paths.add(path);
+        paths.addAll(layers);
+        if (overlay != null) paths.add(overlay);
+        String name = palette.ref().bakedIconName(paths);
         TextureAtlasSprite bound = map.getTextureExtry(name);
         if (bound != null) return bound;
         PaletteAtlasSprite sprite = new PaletteAtlasSprite(name, isItem, path, layers, overlay, palette.colors());

@@ -216,22 +216,24 @@ public class ShapeItem extends Item implements BackedShape {
 
     /// The ARGB tint `material`'s layer `layer` takes on this shape: [StandardProperties#TINT] for layer 0 and the
     /// `_TOP` layer, and the [StandardProperties#LAYER_TINTS] element for a numbered layer. White for the trailing
-    /// `_OVERLAY` layer, for a layer the list codes no element for, and for every layer of a stack that
-    /// [#drawsUntinted]. A caller compositing the icon itself applies this per layer.
+    /// `_OVERLAY` layer, for a layer from the resource-pack override location, for a layer the list codes no element
+    /// for, and for every layer of a stack that [#drawsUntinted]. A caller compositing the icon itself applies this per
+    /// layer.
     @SideOnly(Side.CLIENT)
     public int getMaterialLayerColor(Material material, int layer) {
         return icons.layerColor(material, layer);
     }
 
-    /// Whether `material`'s layer `layer` takes the base's tint on this shape: layer 0 and the `_TOP` layer.
+    /// Whether `material`'s layer `layer` takes the base's tint on this shape: layer 0 and the `_TOP` layer, unless
+    /// drawn from the resource-pack override location.
     @SideOnly(Side.CLIENT)
     boolean takesBaseTint(Material material, int layer) {
         return icons.takesBaseTint(material.getIndex(), layer);
     }
 
     /// Whether `material`'s icon stack carries its own colors, so MaterialLib draws every layer untinted. This holds
-    /// for resource-pack override art (see [TextureSet]) and for art baked through the material's palette
-    /// ([PaletteRef]). A caller compositing the icon itself skips its own tint the same way.
+    /// for a stack over a resource-pack override base (see [TextureSet]) and for art baked through the material's
+    /// palette ([PaletteRef]). A caller compositing the icon itself skips its own tint the same way.
     @SideOnly(Side.CLIENT)
     public boolean drawsUntinted(Material material) {
         return icons.drawsUntinted(material.getIndex());

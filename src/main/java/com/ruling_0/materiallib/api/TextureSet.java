@@ -19,9 +19,11 @@ package com.ruling_0.materiallib.api;
 /// A resource pack reskins one material alone, outranking every texture set, with a file at
 /// `assets/<modid>/textures/<items|blocks>/mloverrides/<materialName>/<shape>.png`. `<modid>` and `<materialName>` are
 /// the material's modid and registry name in their exact case, and `<shape>` is the name the art is filed under inside
-/// a texture set. Its `_LAYER<n>`, `_TOP`, and `_OVERLAY` siblings are read from the override location only, and the
-/// whole stack draws untinted. A pack recolors art it does not replace through the tint lang keys instead; see
-/// [StandardProperties].
+/// a texture set. With an override base, its `_LAYER<n>`, `_TOP`, and `_OVERLAY` siblings are read from the override
+/// location only, and the whole stack draws untinted. Without one, override `_LAYER<n>`, `_TOP`, and `_OVERLAY` files
+/// are the first source for those parts, drawn as they are over the texture-set art and never tinted or
+/// palette-colored. For example, `mloverrides/Iron/gear_TOP.png` draws over the base and layers of Iron's `gear`. A
+/// pack recolors art it does not replace through the tint lang keys instead; see [StandardProperties].
 public final class TextureSet {
 
     private final String modid;

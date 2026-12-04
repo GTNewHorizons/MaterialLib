@@ -311,6 +311,32 @@ class ShapeIconsTest {
         assertSame(register.registered.get(override + ShapeIcons.LAYER_SUFFIX + 1), icons.layer(index, 1));
     }
 
+    /// Without an override base, an override part outranks the texture set's and draws untinted over the set's
+    /// tinted base and layers.
+    @Test
+    void anOverrideTopDrawsUntintedOverTheTextureSetsStack() {
+        Map<Property<?>, Object> properties = Map.of(StandardProperties.TEXTURE_SET, setA,
+            StandardProperties.TINT, 0xFFFFCC00, StandardProperties.LAYER_TINTS, List.of(0xFF00FF00, 0xFF0000FF));
+        Material material = new Material(registry, "testmod", "Testlayered", properties, Set.of(), List.of());
+        registry.register(material);
+        registry.resolve();
+        String base = setA.iconPath("gear");
+        String top = ShapeIcons.overridePath(material, "gear") + ShapeIcons.TOP_SUFFIX;
+        Set<String> art = Set.of(base, base + ShapeIcons.LAYER_SUFFIX + 1, base + ShapeIcons.TOP_SUFFIX, top);
+        int index = material.getIndex();
+
+        ShapeIcons icons = new ShapeIcons(true, art::contains);
+        icons.bind(register, new Material[] { material }, "gear");
+
+        assertFalse(icons.isOverride(index));
+        assertEquals(3, icons.layerCount(index));
+        assertSame(register.registered.get(top), icons.layer(index, 2));
+        assertFalse(icons.takesBaseTint(index, 2));
+        assertEquals(0xFFFFCC00, icons.layerColor(material, 0));
+        assertEquals(0xFF00FF00, icons.layerColor(material, 1));
+        assertEquals(0xFFFFFFFF, icons.layerColor(material, 2));
+    }
+
     /// The stack binds base, numbered layers, `_TOP`, then `_OVERLAY`. Layer 0 and `_TOP` take
     /// [StandardProperties#TINT], a numbered layer takes its coded [StandardProperties#LAYER_TINTS] element, and the
     /// trailing `_OVERLAY` draws untinted even where the list codes an element at its index.

@@ -380,8 +380,8 @@ public class ShapeBlock extends Block implements BackedShape {
     }
 
     /// The RGB tint of a material icon layer at the given metadata, or white when the metadata maps to no live
-    /// material. The base and `_TOP` layers take [#tintFor]. Other layers take the colors of
-    /// [ShapeItem#getMaterialLayerColor], masked to 24 bits like [#tintFor].
+    /// material. The base and `_TOP` layers take [#tintFor] unless drawn from the resource-pack override location.
+    /// Other layers take the colors of [ShapeItem#getMaterialLayerColor], masked to 24 bits like [#tintFor].
     @SideOnly(Side.CLIENT)
     int layerTint(int meta, int layer) {
         if (icons.takesBaseTint(meta, layer)) return tintFor(meta);

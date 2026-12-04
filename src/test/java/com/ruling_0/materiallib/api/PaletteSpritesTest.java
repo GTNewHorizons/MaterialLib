@@ -4,6 +4,7 @@ import static com.ruling_0.materiallib.api.PngResources.animation;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -37,6 +38,38 @@ class PaletteSpritesTest {
     /// on the atlas nor reported as the overlay layer.
     @Test
     void anOverlayLeftOutOfAStackDrawnInPassesIsNotBound() throws IOException {
+        Material material = paletteMaterial();
+        resources.put(PngResources.itemPng(overlay), 1, 2, new int[] { WHITE, WHITE }, null);
+        TextureMap atlas = new TextureMap(1, "textures/items");
+        int index = material.getIndex();
+
+        ShapeIcons icons = bakingIcons(Set.of(base, layer, overlay));
+        icons.bind(atlas, new Material[] { material }, "ingot");
+
+        assertTrue(icons.isPaletteBaked(index));
+        assertEquals(2, icons.layerCount(index));
+        assertFalse(icons.isOverlayLayer(index, 1));
+        assertNull(atlas.getTextureExtry(overlay));
+    }
+
+    /// In a stack drawn in passes, an override layer binds its own art unbaked.
+    @Test
+    void anOverrideLayerDrawnInPassesBindsItsOwnArt() throws IOException {
+        Material material = paletteMaterial();
+        String top = ShapeIcons.overridePath(material, "ingot") + ShapeIcons.TOP_SUFFIX;
+        resources.put(PngResources.itemPng(top), 1, 2, new int[] { WHITE, WHITE }, animation(20));
+        TextureMap atlas = new TextureMap(1, "textures/items");
+        int index = material.getIndex();
+
+        ShapeIcons icons = bakingIcons(Set.of(base, layer, top));
+        icons.bind(atlas, new Material[] { material }, "ingot");
+
+        assertEquals(3, icons.layerCount(index));
+        assertSame(atlas.getTextureExtry(top), icons.layer(index, 2));
+    }
+
+    /// A material with a palette png, over a base and a layer that do not line up.
+    private Material paletteMaterial() throws IOException {
         MaterialRegistry registry = new MaterialRegistry();
         Material material = new Material(registry, "testmod", "Testiron", Map.of(StandardProperties.TEXTURE_SET, set),
             Set.of(), List.of());
@@ -46,18 +79,11 @@ class PaletteSpritesTest {
             new int[] { WHITE, 0xFFAA0000 }, null);
         resources.put(PngResources.itemPng(base), 1, 2, new int[] { WHITE, WHITE }, animation(20));
         resources.put(PngResources.itemPng(layer), 1, 2, new int[] { WHITE, WHITE }, animation(10));
-        resources.put(PngResources.itemPng(overlay), 1, 2, new int[] { WHITE, WHITE }, null);
-        TextureMap atlas = new TextureMap(1, "textures/items");
-        int index = material.getIndex();
+        return material;
+    }
 
-        ShapeIcons icons = new ShapeIcons(true, Set.of(base, layer, overlay)::contains,
-            (register, isItem, stack, bound) -> PaletteSprites.bake(register, resources, resources::has, isItem, stack,
-                bound));
-        icons.bind(atlas, new Material[] { material }, "ingot");
-
-        assertTrue(icons.isPaletteBaked(index));
-        assertEquals(2, icons.layerCount(index));
-        assertFalse(icons.isOverlayLayer(index, 1));
-        assertNull(atlas.getTextureExtry(overlay));
+    private ShapeIcons bakingIcons(Set<String> art) {
+        return new ShapeIcons(true, art::contains, (register, isItem, stack, bound) -> PaletteSprites.bake(register,
+            resources, resources::has, isItem, stack, bound));
     }
 }

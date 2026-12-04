@@ -51,9 +51,9 @@ public final class PaletteSprites {
 
     /// The icons that `material` binds for `stack`'s art, in draw order, or null when `register` is not a texture atlas
     /// or the material has no readable palette. A flattened stack binds one sprite. A stack drawn in passes binds a
-    /// sprite for its base and each layer above it, then the overlay registered as on the tint path. Layers and an
-    /// overlay that [PaletteArt#layout] leaves out are not bound. A sprite already on the atlas under its
-    /// [PaletteRef#bakedIconName] is reused.
+    /// sprite for its base and each layer above it, then the overlay. The overlay and any override layer
+    /// ([ShapeIcons#isOverridePath]) register as on the tint path. Layers and an overlay that [PaletteArt#layout]
+    /// leaves out are not bound. A sprite already on the atlas under its [PaletteRef#bakedIconName] is reused.
     static ShapeIcons.PaletteIcons bake(IIconRegister register, boolean isItem, ShapeIcons.StackPaths stack,
                                         Material material) {
         return bake(register, Minecraft.getMinecraft().getResourceManager(), ResourceUtil::resourceExists, isItem,
@@ -76,7 +76,8 @@ public final class PaletteSprites {
         List<IIcon> icons = new ArrayList<>();
         icons.add(sprite(map, palette, isItem, stack.base(), List.of(), null));
         for (String layer : layout.layers()) {
-            icons.add(sprite(map, palette, isItem, layer, List.of(), null));
+            icons.add(ShapeIcons.isOverridePath(layer) ? register.registerIcon(layer) :
+                sprite(map, palette, isItem, layer, List.of(), null));
         }
         String overlay = layout.overlay();
         if (overlay != null) icons.add(register.registerIcon(overlay));

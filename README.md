@@ -105,8 +105,8 @@ be given custom textures through textures at
 where `<modid>` is the Material's modid.
 Names match by exact case. An override is not tinted or
 palette-colored. Overrides can also replace layer, top, and
-overlay textures. An override's stack never mixes with
-TextureSet art.
+overlay textures. If the base is overridden, all related
+TextureSet art is ignored.
 
 > [!NOTE]
 >

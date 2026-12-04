@@ -116,6 +116,23 @@ class PaletteBindingTest {
         assertEquals(TINT, icons.layerColor(material, 0));
     }
 
+    /// A part from the per-material icon path keeps a texture-set base off the palette as well.
+    @Test
+    void aPerMaterialPartKeepsTheStackOffThePalette() {
+        Material material = declareMaterial("Testiron");
+        registry.resolve();
+        String base = setA.iconPath("gear");
+        String top = "testmod:custom/iron_gear" + ShapeIcons.TOP_SUFFIX;
+        int index = material.getIndex();
+
+        ShapeIcons icons = new ShapeIcons(true, Set.of(base, top)::contains, binder);
+        icons.bind(register, new Material[] { material }, List.of("gear"), ignored -> "testmod:custom/iron_gear");
+
+        assertFalse(icons.isPaletteBaked(index));
+        assertTrue(binder.calls.isEmpty());
+        assertSame(register.registered.get(top), icons.layer(index, 1));
+    }
+
     /// A material without a palette png, which the baker declines, keeps the full tinted stack.
     @Test
     void aMaterialWithoutAPalettePngKeepsTheTintedStack() {

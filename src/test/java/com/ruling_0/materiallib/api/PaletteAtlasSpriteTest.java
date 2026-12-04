@@ -58,6 +58,19 @@ class PaletteAtlasSpriteTest {
         assertArrayEquals(new int[] { BLUE, RED }, art.image().getRGB(0, 0, 1, 2, null, 0, 1));
     }
 
+    /// An override layer is composited as drawn, not through the palette.
+    @Test
+    void anOverrideLayerIsNotBaked() throws IOException {
+        String overrideTop = "testmod:mloverrides/Testiron/ingot" + ShapeIcons.TOP_SUFFIX;
+        resources.put(PngResources.itemPng(overrideTop), 1, 2, new int[] { 0, GRAY }, PngResources.animation(20));
+        PaletteAtlasSprite sprite = new PaletteAtlasSprite("materiallib:mlbaked/anim", true, BASE,
+            List.of(overrideTop), null, PALETTE);
+
+        PaletteAtlasSprite.Art art = sprite.bake(resources, new PaletteArt());
+
+        assertArrayEquals(new int[] { RED, GRAY }, art.image().getRGB(0, 0, 1, 2, null, 0, 1));
+    }
+
     /// One slot per mipmap level sits above the art -- four of them at the default client setting -- and every one
     /// of them is left for the atlas to fill.
     @Test

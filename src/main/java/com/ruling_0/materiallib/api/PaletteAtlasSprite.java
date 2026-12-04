@@ -16,7 +16,8 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 
 /// An atlas sprite baked through a [PaletteRef], from one texture or from a flattened stack of a base, the layers above
-/// it, and an uncolored overlay.
+/// it, and an uncolored overlay. Override layers ([ShapeIcons#isOverridePath]) are composited uncolored like the
+/// overlay.
 ///
 /// Baking runs in Forge's custom-loader hook in place of the atlas reading a file, so the sprite name only has to be
 /// unique on the atlas. Animation follows the base texture's `.mcmeta`, and layers are drawn frame for frame.
@@ -77,6 +78,10 @@ final class PaletteAtlasSprite extends TextureAtlasSprite {
             int unmatched = countUnmatched ? PaletteBaker.unmatched(base.argb(), palette) : 0;
             for (String layerPath : layerPaths) {
                 PaletteArt.Texture layer = art.get(manager, PaletteArt.location(isItem, layerPath));
+                if (ShapeIcons.isOverridePath(layerPath)) {
+                    PaletteBaker.compositeOver(pixels, layer.argb());
+                    continue;
+                }
                 PaletteBaker.compositeOver(pixels, PaletteBaker.bake(layer.argb(), palette));
                 if (countUnmatched) unmatched += PaletteBaker.unmatched(layer.argb(), palette);
             }

@@ -151,9 +151,9 @@ public class ShapeFluidInContainer extends ShapeItem {
         return emptyIcon;
     }
 
-    /// White for the container base's first pass, the fill tint (see the class doc) for the fill's first and `_TOP`
-    /// layers, and each other fill layer's own color (see [#getMaterialLayerColor]). Every fill pass is white for a
-    /// damage value carrying no live material and for a fill icon that [#drawsUntinted].
+    /// White for the container base's first pass, the fill tint (see the class doc) for the fill layers that
+    /// [#takesBaseTint], and each other fill layer's own color (see [#getMaterialLayerColor]). Every fill pass is white
+    /// for a damage value carrying no live material and for a fill icon that [#drawsUntinted].
     @Override
     @SideOnly(Side.CLIENT)
     public int getColorFromItemStack(ItemStack stack, int renderPass) {

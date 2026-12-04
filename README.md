@@ -106,7 +106,9 @@ where `<modid>` is the Material's modid.
 Names match by exact case. An override is not tinted or
 palette-colored. Overrides can also replace layer, top, and
 overlay textures. If the base is overridden, all related
-TextureSet art is ignored.
+TextureSet art is ignored. Otherwise, override layer, top,
+and overlay textures draw over the TextureSet art, for example
+a material-specific `_TOP` over its TextureSet's base.
 
 > [!NOTE]
 >

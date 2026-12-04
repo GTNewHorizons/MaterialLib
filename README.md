@@ -93,10 +93,10 @@ which will then be used instead of tinting for items and blocks.
 The palette must have two columns of pixels. The first column
 is a key, and the second is an associated value
 pixel. The palette is used to recolor Shape textures by
-replacing all key pixels (by HSV value) with their value pixel,
-maintaining the alpha of the original texture. If a key pixel
-in the Shape texture is missing in the palette, the last entry
-in the palette is used. A fully transparent key will match
+replacing all key pixels (by exact RGB color) with their value
+pixel, maintaining the alpha of the original texture. If a
+color in the Shape texture is missing in the palette, the last
+entry in the palette is used. A fully transparent key will match
 nothing, but can still be the last entry used as the fallback.
 
 In either system, individual Shapes of a specific Material can

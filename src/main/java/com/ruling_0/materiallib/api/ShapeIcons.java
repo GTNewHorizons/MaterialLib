@@ -16,12 +16,12 @@ import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 
-/// The per-material icon layer stacks of an item or block shape, keyed by material index. Once [#bind] has run,
-/// [#get] and [#layer] never return null: an index that bound no icon resolves to the transparent [#EMPTY_ICON]
-/// placeholder. See [TextureSet] for the files a stack is built from and the tints its layers take. A resource-pack
-/// file at [#overridePath] reskins a single material, outranks every other source, and draws untinted
-/// ([#isOverride]). [#resolvePath] gives the full source order. Below the override, the base, the numbered layers as
-/// one group, the `_TOP` and the `_OVERLAY` each come from the first source carrying them.
+/// The per-material icon layer stacks of an item or block shape, keyed by material index. Once [#bind] has run, [#get]
+/// and [#layer] never return null: an index that bound no icon resolves to the transparent [#EMPTY_ICON] placeholder.
+/// See [TextureSet] for the files a stack is built from and the tints its layers take. A resource-pack file at
+/// [#overridePath] reskins a single material, outranks every other source, and draws untinted ([#isOverride]).
+/// [#resolvePath] gives the full source order. Below the override, the base, the numbered layers as one group, the
+/// `_TOP`, and the `_OVERLAY` each come from the first source carrying them.
 ///
 /// On a palette-enabled instance, a material with a palette png ([PaletteRef]) whose art resolved from a texture set
 /// binds the sprites from [PaletteSprites#bake] in place of the stack. Every layer then reports white from
@@ -46,7 +46,7 @@ final class ShapeIcons {
     static final String OVERRIDE_DIR = "mloverrides/";
 
     /// The texture paths of one material's stack, in draw order: the resolved base, the numbered layers above it, the
-    /// `_TOP` and the `_OVERLAY`. `top` and `overlay` are null when the stack lacks that layer.
+    /// `_TOP`, and the `_OVERLAY`. `top` and `overlay` are null when the stack lacks that layer.
     record StackPaths(String base, List<String> layers, String top, String overlay) {
 
         /// The layers above the base that a palette recolors, in draw order: the numbered layers, then the `_TOP`.

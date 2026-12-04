@@ -16,7 +16,7 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 
 /// An atlas sprite baked through a [PaletteRef], from one texture or from a flattened stack of a base, the layers above
-/// it and an uncolored overlay.
+/// it, and an uncolored overlay.
 ///
 /// Baking runs in Forge's custom-loader hook in place of the atlas reading a file, so the sprite name only has to be
 /// unique on the atlas. Animation follows the base texture's `.mcmeta`, and layers are drawn frame for frame.
@@ -34,9 +34,9 @@ final class PaletteAtlasSprite extends TextureAtlasSprite {
     private final String overlayPath;
     private final PaletteBaker.Palette palette;
 
-    /// A sprite named `name` baking the art at `basePath`, the layers above it at `layerPaths` and, when
-    /// `overlayPath` is non-null, its overlay, through `palette`. Every path names an item texture when
-    /// `isItem`, a block texture otherwise.
+    /// A sprite named `name` baking the art at `basePath`, the layers above it at `layerPaths`, and, when `overlayPath`
+    /// is non-null, its overlay, through `palette`. Every path names an item texture when `isItem`, a block texture
+    /// otherwise.
     PaletteAtlasSprite(String name, boolean isItem, String basePath, List<String> layerPaths, String overlayPath,
                        PaletteBaker.Palette palette) {
         super(name);

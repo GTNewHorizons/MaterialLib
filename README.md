@@ -117,7 +117,7 @@ TextureSet art.
 > order base, `_LAYER1` to `_LAYER<n>`, `_TOP`, `_OVERLAY`.
 > Each part comes from the first TextureSet in the Material's
 > chain that has it, so a TextureSet may provide only layers,
-> a top or an overlay and use a fallback's base. Numbered
+> a top, or an overlay and use a fallback's base. Numbered
 > layers always come together from one TextureSet. Fluids read
 > from `blocks`.
 > - Palettes are placed in

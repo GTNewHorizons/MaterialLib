@@ -255,6 +255,17 @@ public class ShapeBlock extends Block implements BackedShape {
     @Override
     public int getRenderType() { return renderType; }
 
+    @Override
+    @SideOnly(Side.CLIENT)
+    public int getRenderBlockPass() { return rendersComposite() ? 1 : 0; }
+
+    /// A composite renders in both world passes. See [ShapeBlockRenderingHandler] for the layers each pass draws.
+    @Override
+    @SideOnly(Side.CLIENT)
+    public boolean canRenderInPass(int pass) {
+        return pass == 0 || pass == 1 && rendersComposite();
+    }
+
     /// This variant's base texture icon, or null when it declares none.
     @SideOnly(Side.CLIENT)
     IIcon baseIcon() {
@@ -360,7 +371,7 @@ public class ShapeBlock extends Block implements BackedShape {
     /// Whether [ShapeBlockRenderingHandler] draws this block and supplies each layer's color itself.
     @SideOnly(Side.CLIENT)
     private boolean rendersComposite() {
-        return baseTexture != null || renderType != 0;
+        return renderType == ShapeBlockRenderingHandler.RENDER_ID;
     }
 
     /// The RGB tint of the material at the given metadata, or white when the metadata maps to no live material:

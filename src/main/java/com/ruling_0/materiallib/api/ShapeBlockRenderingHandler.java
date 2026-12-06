@@ -8,6 +8,8 @@ import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.util.IIcon;
 import net.minecraft.world.IBlockAccess;
 
+import net.minecraftforge.client.ForgeHooksClient;
+
 import com.gtnewhorizons.angelica.api.ThreadSafeISBRH;
 import com.ruling_0.materiallib.Config;
 
@@ -28,9 +30,11 @@ import org.lwjgl.opengl.GL11;
 /// makes one standard-block draw per layer with explicit colors. Submitting the coplanar quads with identical
 /// vertex data lets the depth test resolve the tie in submission order instead of z-fighting.
 ///
-/// The whole composite draws in the solid chunk pass (the vanilla render-pass defaults), where the alpha test cuts
-/// out the overlay's transparent pixels; the overlay icons are cutout textures, not translucent ones, matching
-/// legacy GT ore blocks.
+/// The bottom layer, which is the base texture or else the first material layer, draws in the solid chunk pass. Every
+/// layer above it draws in the translucent pass, so partly transparent art such as `_OVERLAY` shading blends over what
+/// lies beneath. Item forms blend every layer, since vanilla's item renderers enable blending for a block that reports
+/// the translucent pass ([ShapeBlock#getRenderBlockPass]). Outside chunk building, such as a piston moving the block,
+/// every layer draws in one call.
 ///
 /// On a shape that sets [StandardProperties#EMISSIVE_LAYERS], the material layers of an
 /// [StandardProperties#EMISSIVE] material draw at full brightness without ambient occlusion, face by face, so a chunk
@@ -118,22 +122,30 @@ public final class ShapeBlockRenderingHandler implements ISimpleBlockRenderingHa
     public boolean renderWorldBlock(IBlockAccess world, int x, int y, int z, Block block, int modelId,
                                     RenderBlocks renderer) {
         if (!(block instanceof ShapeBlock shape)) return false;
+        int pass = ForgeHooksClient.getWorldRenderPass();
         // The destroy-progress crack arrives through RenderBlocks.renderBlockUsingTexture, which sets its own
         // override texture; a single draw stamps that texture once.
-        if (renderer.hasOverrideBlockTexture()) return renderer.renderStandardBlock(shape, x, y, z);
+        if (renderer.hasOverrideBlockTexture()) return pass != 1 && renderer.renderStandardBlock(shape, x, y, z);
         int meta = world.getBlockMetadata(x, y, z);
         IIcon base = shape.baseIcon();
-        boolean rendered = base != null && drawWorldLayer(renderer, shape, x, y, z, base, 0xFFFFFF);
+        boolean rendered = base != null && drawsInPass(pass, 0) &&
+            drawWorldLayer(renderer, shape, x, y, z, base, 0xFFFFFF);
         boolean emissive = shape.emissive(meta);
         if (emissive && !Config.renderEmissiveLayers) return rendered;
         for (int layer = 0, layers = shape.materialLayerCount(meta); layer < layers; layer++) {
+            if (!drawsInPass(pass, base == null && layer == 0 ? 0 : 1)) continue;
             IIcon icon = shape.materialLayer(meta, layer);
             int color = shape.layerTint(meta, layer);
-            boolean drawn = emissive ? drawEmissiveLayer(renderer, world, shape, x, y, z, icon, color) :
+            rendered |= emissive ? drawEmissiveLayer(renderer, world, shape, x, y, z, icon, color) :
                 drawWorldLayer(renderer, shape, x, y, z, icon, color);
-            if (base == null && layer == 0) rendered = drawn;
         }
         return rendered;
+    }
+
+    /// Whether a layer belonging to `layerPass` draws during world render pass `pass`, which is -1 outside chunk
+    /// building.
+    private static boolean drawsInPass(int pass, int layerPass) {
+        return pass < 0 || pass == layerPass;
     }
 
     /// Draws one layer's visible faces at full brightness, without ambient occlusion or per-face shading.

@@ -167,12 +167,7 @@ public class ShapeItem extends Item implements BackedShape {
         icons.bind(register, served.get(), iconName());
     }
 
-    @Override
-    @SideOnly(Side.CLIENT)
-    public boolean requiresMultipleRenderPasses() {
-        return true;
-    }
-
+    /// The number of icon layers, which [ShapeItemRenderer] draws in one call.
     @Override
     @SideOnly(Side.CLIENT)
     public int getRenderPasses(int meta) {

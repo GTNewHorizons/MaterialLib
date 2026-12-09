@@ -12,8 +12,9 @@ class OwnedShapesTest {
 
     @Test
     void registeringAnUnownedShapeFails() {
-        assertThrows(IllegalStateException.class,
+        IllegalStateException e = assertThrows(IllegalStateException.class,
             () -> owned.markRegistered(new TestBackedShape("amod", "gear"), "amod"));
+        assertTrue(e.getMessage().contains("amod:gear is not an owned shape"));
     }
 
     @Test

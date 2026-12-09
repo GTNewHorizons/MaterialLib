@@ -27,9 +27,8 @@ import cpw.mods.fml.relauncher.SideOnly;
 /// subtypes, textures from each material's [TextureSet], the [StandardProperties#TINT] and
 /// [StandardProperties#LAYER_TINTS] colors, display names, and oredict. Create and register the item inside the
 /// owning mod's [MaterialRegistrationEvent] handler. A subclass registered through [MaterialLibAPI#registerItemShape]
-/// is
-/// registered with the game by its own mod, through [MaterialLibAPI#registerShapeWithGame]. MaterialLib registers the
-/// chosen owner's item of any other shape under its own domain; see [ShapeOwnerStore].
+/// is registered with the game by its own mod, through [MaterialLibAPI#registerShapeWithGame]. The elected owner's
+/// item of every other shape is registered under MaterialLib's domain; see [ShapeOwnerStore].
 public class ShapeItem extends Item implements BackedShape {
 
     private final String modid;

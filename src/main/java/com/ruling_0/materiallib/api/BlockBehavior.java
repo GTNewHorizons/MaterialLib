@@ -4,7 +4,7 @@ package com.ruling_0.materiallib.api;
 /// [BlockShapeBuilder#resistance], [BlockShapeBuilder#harvestLevel], [BlockShapeBuilder#harvestTool],
 /// [BlockShapeBuilder#onPlace], [BlockShapeBuilder#onBreak], [BlockShapeBuilder#beaconBase], and
 /// [BlockShapeBuilder#disableCreatureSpawns]. Each hook is optional -- a null hook keeps [ShapeBlock]'s default
-/// for that property.
+/// for that property. A block is not a beacon base by default, and lets creatures spawn as vanilla allows.
 record BlockBehavior(BlockDropFunction drops, BlockFloatFunction hardness, BlockFloatFunction resistance,
                      BlockHarvestLevelFunction harvestLevel, String harvestTool, BlockPositionCallback onPlace,
                      BlockPositionCallback onBreak, boolean beaconBase, boolean creatureSpawns) {

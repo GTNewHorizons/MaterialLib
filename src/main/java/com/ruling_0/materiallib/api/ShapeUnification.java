@@ -142,8 +142,7 @@ final class ShapeUnification {
         }
         throw new IllegalStateException(
             "Shape " + name + " is owned by " + owned.getModId() +
-                ". An owned shape's name must be unique, but it " +
-                "has candidates " + keys);
+                ". An owned shape's name must be unique, but it has candidates " + keys);
     }
 
     /// Rejects a name whose candidates declare different variant lists.

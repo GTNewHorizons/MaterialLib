@@ -114,14 +114,15 @@ public final class BlockShapeBuilder extends ShapeBuilder<BlockShapeBuilder> {
         return this;
     }
 
-    /// Runs `callback` after a block of this shape is placed in the world. A second call replaces the first.
+    /// Runs `callback` on the server after a block of this shape is placed in the world. A second call replaces the
+    /// first.
     public BlockShapeBuilder onPlace(BlockPositionCallback callback) {
         this.onPlace = Objects.requireNonNull(callback, "callback must not be null");
         return this;
     }
 
-    /// Runs `callback` as a block of this shape is broken, while the block is still in the world. A second call
-    /// replaces the first.
+    /// Runs `callback` on the server when a block of this shape is broken or replaced, once the world holds the
+    /// replacing block. A second call replaces the first.
     public BlockShapeBuilder onBreak(BlockPositionCallback callback) {
         this.onBreak = Objects.requireNonNull(callback, "callback must not be null");
         return this;

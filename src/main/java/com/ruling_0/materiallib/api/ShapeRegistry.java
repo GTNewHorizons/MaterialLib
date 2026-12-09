@@ -537,7 +537,8 @@ public final class ShapeRegistry {
     /// Picks each name's owner, folds the merged-away declarations' properties into it, applies the queued
     /// [ShapeEdit]s, registers the owner's backing object and the item behind each empty container, binds each
     /// shape to the materials that generate it, registers fluids and the fluid container mappings, and registers
-    /// the oredict entries.
+    /// the oredict entries. An owned item or block shape is excepted: its mod registers its backing object, oredict
+    /// entries, and container mappings through [#registerShapeWithGame].
     ///
     /// Properties merge before the edits drain, as in [MaterialRegistry#resolve], so an edit overrides what any
     /// declaration set. Invoked by MaterialLib's preInit handler after [MaterialRegistry#resolve]; other mods must
@@ -570,8 +571,8 @@ public final class ShapeRegistry {
         if (!resolved) {
             throw new IllegalStateException(
                 "Cannot register " + shape.getModId() + ":" + shape.getName() +
-                    " with the game before shapes resolve. " + "Call registerShapeWithGame from " + shape.getModId() +
-                    "'s preInit.");
+                    " with the game before shapes resolve. Call registerShapeWithGame from " + shape.getModId() +
+                    "'s preInit, and declare required-after:materiallib in its dependencies.");
         }
         ModContainer active = Loader.instance().activeModContainer();
         owned.markRegistered(shape, active == null ? null : active.getModId());

@@ -24,8 +24,7 @@ final class OwnedShapes {
         if (!contains(shape)) {
             throw new IllegalStateException(
                 name(shape) +
-                    " is not an owned shape. Only shapes registered through MaterialLibAPI.registerXShape are " +
-                    "registered by their mod.");
+                    " is not an owned shape. Only shapes registered through MaterialLibAPI.registerXShape are registered by their mod.");
         }
         if (!shape.getModId().equals(activeModId)) {
             throw new IllegalStateException(
@@ -49,7 +48,7 @@ final class OwnedShapes {
         if (missing.length() > 0) {
             throw new IllegalStateException(
                 "Owned shapes not registered with the game: " + missing +
-                    ". Each owner must call registerShapeWithGame " + "in its preInit.");
+                    ". Each owner must call registerShapeWithGame in its preInit.");
         }
     }
 

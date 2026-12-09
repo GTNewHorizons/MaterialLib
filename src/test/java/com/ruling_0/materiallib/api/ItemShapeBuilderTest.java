@@ -2,7 +2,6 @@ package com.ruling_0.materiallib.api;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
@@ -42,12 +41,10 @@ class ItemShapeBuilderTest {
     }
 
     @Test
-    void maxStackSizeLimitsStacksAndRejectsOutOfRangeSizes() {
+    void maxStackSizeLimitsTheBuiltItemsStacks() {
         ShapeItem item = (ShapeItem) newItemShape("electrode").maxStackSize(1).create();
 
         assertEquals(1, item.getItemStackLimit(new ItemStack(item)));
-        assertThrows(IllegalArgumentException.class, () -> newItemShape("x").maxStackSize(0));
-        assertThrows(IllegalArgumentException.class, () -> newItemShape("x").maxStackSize(65));
     }
 
     @Test

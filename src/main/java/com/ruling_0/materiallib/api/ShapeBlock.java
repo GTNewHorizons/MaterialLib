@@ -33,8 +33,9 @@ import cpw.mods.fml.relauncher.SideOnly;
 /// from each material's [TextureSet], the [StandardProperties#TINT] color, a creative-tab entry per material, and
 /// dropping the placed metadata. A per-material icon tried ahead of the texture set comes from [#iconPathFor] (a
 /// subclass override) or a [BlockShapeBuilder#iconPath] pather. Create and register the block inside the owning mod's
-/// [MaterialRegistrationEvent] handler. MaterialLib registers the chosen owner's block under its own domain; see
-/// [ShapeOwnerStore].
+/// [MaterialRegistrationEvent] handler. A subclass registered through [MaterialLibAPI#registerBlockShape] is registered
+/// with the game by its own mod, through [MaterialLibAPI#registerShapeWithGame]. MaterialLib registers the chosen
+/// owner's block of any other shape under its own domain; see [ShapeOwnerStore].
 ///
 /// Variant blocks ([ShapeBlockVariants]) and the drop, hardness, resistance and harvest hooks are configured through
 /// [BlockShapeBuilder].

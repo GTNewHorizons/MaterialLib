@@ -83,6 +83,15 @@ public final class MaterialLibAPI {
         return ShapeRegistry.instance().registerOwned(container);
     }
 
+    /// Registers an owned item or block shape with the game, along with its oredict entries and, for a
+    /// fluid-in-container shape, its container mappings. Call it from the owning mod's preInit, once for each shape
+    /// that mod registered through [#registerItemShape], [#registerBlockShape], or [#registerFluidInContainerShape].
+    /// Throws [IllegalStateException] for a shape that is not owned, is already registered, or is called from another
+    /// mod.
+    public static void registerShapeWithGame(Shape shape) {
+        ShapeRegistry.instance().registerShapeWithGame(shape);
+    }
+
     /// Registers a standalone empty container item owned by `modid`, e.g. the empty cell a filled cell drains to.
     /// The item carries no material; the name backs exactly one item, registered with FML under MaterialLib's
     /// domain (`materiallib:<name>`) when shapes resolve. Mods registering the same name unify onto the

@@ -10,6 +10,7 @@ import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EnumCreatureType;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemBlock;
@@ -37,8 +38,8 @@ import cpw.mods.fml.relauncher.SideOnly;
 /// with the game by its own mod, through [MaterialLibAPI#registerShapeWithGame]. MaterialLib registers the chosen
 /// owner's block of any other shape under its own domain; see [ShapeOwnerStore].
 ///
-/// Variant blocks ([ShapeBlockVariants]) and the drop, hardness, resistance and harvest hooks are configured through
-/// [BlockShapeBuilder].
+/// Variant blocks ([ShapeBlockVariants]) and the drop, hardness, resistance, harvest, place, break, beacon, and spawn
+/// hooks are configured through [BlockShapeBuilder].
 ///
 /// [#registerBlockIcons] switches a block on the vanilla render type to [ShapeBlockRenderingHandler]'s when a served
 /// material binds more than one icon layer (see [TextureSet]) or glows (see [StandardProperties#EMISSIVE_LAYERS]),
@@ -447,6 +448,28 @@ public class ShapeBlock extends Block implements BackedShape {
     @Override
     public boolean canSilkHarvest(World world, EntityPlayer player, int x, int y, int z, int metadata) {
         return behavior.drops() == null && super.canSilkHarvest(world, player, x, y, z, metadata);
+    }
+
+    @Override
+    public void onBlockAdded(World world, int x, int y, int z) {
+        super.onBlockAdded(world, x, y, z);
+        if (behavior.onPlace() != null) behavior.onPlace().run(world, x, y, z);
+    }
+
+    @Override
+    public void breakBlock(World world, int x, int y, int z, Block block, int meta) {
+        if (behavior.onBreak() != null) behavior.onBreak().run(world, x, y, z);
+        super.breakBlock(world, x, y, z, block, meta);
+    }
+
+    @Override
+    public boolean isBeaconBase(IBlockAccess world, int x, int y, int z, int beaconX, int beaconY, int beaconZ) {
+        return behavior.beaconBase();
+    }
+
+    @Override
+    public boolean canCreatureSpawn(EnumCreatureType type, IBlockAccess world, int x, int y, int z) {
+        return behavior.creatureSpawns() && super.canCreatureSpawn(type, world, x, y, z);
     }
 
     private static Material materialAt(World world, int x, int y, int z) {

@@ -40,9 +40,10 @@ public final class MaterialLibAPI {
         return new ItemShapeBuilder(modid, name);
     }
 
-    /// Registers a [ShapeItem] subclass and returns the shape to generate (see [ShapeRegistry#register]).
+    /// Registers a [ShapeItem] subclass owned by its mod and returns the shape to generate. The mod registers the
+    /// shape with the game through `registerShapeWithGame` in its preInit.
     public static Shape registerItemShape(ShapeItem item) {
-        return ShapeRegistry.instance().register(item);
+        return ShapeRegistry.instance().registerOwned(item);
     }
 
     /// Starts building a simple block shape owned by `modid`. Finish with [BlockShapeBuilder#build]. For custom
@@ -52,9 +53,10 @@ public final class MaterialLibAPI {
         return new BlockShapeBuilder(modid, name);
     }
 
-    /// Registers a [ShapeBlock] subclass and returns the shape to generate (see [ShapeRegistry#register]).
+    /// Registers a [ShapeBlock] subclass owned by its mod and returns the shape to generate. The mod registers the
+    /// shape with the game through `registerShapeWithGame` in its preInit.
     public static Shape registerBlockShape(ShapeBlock block) {
-        return ShapeRegistry.instance().register(block);
+        return ShapeRegistry.instance().registerOwned(block);
     }
 
     /// Starts building a simple fluid shape owned by `modid`. Finish with [FluidShapeBuilder#build]. For custom
@@ -63,9 +65,9 @@ public final class MaterialLibAPI {
         return new FluidShapeBuilder(modid, name);
     }
 
-    /// Registers a [ShapeFluid] subclass and returns the shape to generate (see [ShapeRegistry#register]).
+    /// Registers a [ShapeFluid] subclass owned by its mod and returns the shape to generate.
     public static Shape registerFluidShape(ShapeFluid fluid) {
-        return ShapeRegistry.instance().register(fluid);
+        return ShapeRegistry.instance().registerOwned(fluid);
     }
 
     /// Starts building a simple fluid-in-container shape owned by `modid`, e.g. a filled bucket or cell. Finish
@@ -75,9 +77,10 @@ public final class MaterialLibAPI {
         return new FluidInContainerShapeBuilder(modid, name);
     }
 
-    /// Registers a [ShapeFluidInContainer] subclass and returns the shape to generate (see [ShapeRegistry#register]).
+    /// Registers a [ShapeFluidInContainer] subclass owned by its mod and returns the shape to generate. The mod
+    /// registers the shape with the game through `registerShapeWithGame` in its preInit.
     public static Shape registerFluidInContainerShape(ShapeFluidInContainer container) {
-        return ShapeRegistry.instance().register(container);
+        return ShapeRegistry.instance().registerOwned(container);
     }
 
     /// Registers a standalone empty container item owned by `modid`, e.g. the empty cell a filled cell drains to.

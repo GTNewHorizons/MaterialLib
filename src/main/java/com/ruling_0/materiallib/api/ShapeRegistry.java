@@ -120,10 +120,21 @@ public final class ShapeRegistry {
     /// Records a shape as a candidate to own its name and returns the shape to generate. The owner is chosen at
     /// [#resolve], so the returned shape is unified onto the owner's backing object or fluid then.
     Shape register(ServedShape shape) {
+        recordRegistration(shape);
+        return unification.register(shape);
+    }
+
+    /// Records a shape as the sole owner of its name and returns the shape to generate. Resolve fails when any
+    /// other shape declares the name.
+    Shape registerOwned(ServedShape shape) {
+        recordRegistration(shape);
+        return unification.register(shape, true);
+    }
+
+    private void recordRegistration(ServedShape shape) {
         requireRegistration("register shape " + Names.key(shape.getModId(), shape.getName()));
         recordType(shape.getName(), typeOf(shape));
         claimBlockNames(shape);
-        return unification.register(shape);
     }
 
     /// Reserves the FML registry names a block shape's backing blocks will register under: the shape name for a

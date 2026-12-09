@@ -567,7 +567,12 @@ public final class ShapeRegistry {
     /// fluid-in-container shape, its container mappings. Throws [IllegalStateException] unless `shape` is owned, not
     /// yet registered, and the active mod is the shape's mod. Invoked through [MaterialLibAPI#registerShapeWithGame].
     void registerShapeWithGame(Shape shape) {
-        requireResolved("register a shape with the game");
+        if (!resolved) {
+            throw new IllegalStateException(
+                "Cannot register " + shape.getModId() + ":" + shape.getName() +
+                    " with the game before shapes resolve. " + "Call registerShapeWithGame from " + shape.getModId() +
+                    "'s preInit.");
+        }
         ModContainer active = Loader.instance().activeModContainer();
         owned.markRegistered(shape, active == null ? null : active.getModId());
         BackedShape backed = (BackedShape) shape;

@@ -44,4 +44,13 @@ class OwnedShapesTest {
         assertTrue(e.getMessage().contains("gregtech:frameGt"));
         assertFalse(e.getMessage().contains("pipeTiny"));
     }
+
+    @Test
+    void registeringBeforeShapesResolveFails() {
+        IllegalStateException e = assertThrows(
+            IllegalStateException.class,
+            () -> new ShapeRegistry().registerShapeWithGame(new TestBackedShape("gregtech", "pipeTiny")));
+        assertTrue(e.getMessage().contains("preInit"));
+        assertTrue(e.getMessage().contains("gregtech:pipeTiny"));
+    }
 }

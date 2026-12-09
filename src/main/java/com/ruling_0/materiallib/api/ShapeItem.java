@@ -12,6 +12,9 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.util.IIcon;
 import net.minecraft.world.World;
 
+import com.gtnewhorizon.gtnhlib.util.ResourceUtil;
+import com.ruling_0.materiallib.MaterialLib;
+
 import cpw.mods.fml.common.registry.GameRegistry;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -39,6 +42,11 @@ public class ShapeItem extends Item implements BackedShape {
     private String iconNameOverride;
     private final List<ItemUseCallback> useCallbacks = new ArrayList<>();
     private final List<EntityItemCallback> entityItemCallbacks = new ArrayList<>();
+    private final List<ShapeTooltipCallback> tooltipCallbacks = new ArrayList<>();
+    private EmptyContainerHandle containerItem;
+    private String baseIconPath;
+    private IIcon baseIcon;
+    private boolean warnedMissingBaseIcon;
 
     /// Creates an item shape. `oreDicts` are the oredict prefixes, at least one, each with the material name
     /// appended (e.g. `gear` -> `gearIron`). Identifiers must be non-empty and free of ':' and whitespace. The
@@ -105,6 +113,31 @@ public class ShapeItem extends Item implements BackedShape {
     public void addInformation(ItemStack stack, EntityPlayer player, List<String> lines, boolean advanced) {
         super.addInformation(stack, player, lines, advanced);
         ShapeText.appendTooltip(lines, modid, stack, advanced);
+        appendCallbackLines(stack, ShapeText.materialFor(stack), lines);
+    }
+
+    void addTooltipCallback(ShapeTooltipCallback callback) {
+        tooltipCallbacks.add(callback);
+    }
+
+    /// Runs the attached [ShapeTooltipCallback]s in attachment order. Runs none for a null `material`.
+    void appendCallbackLines(ItemStack stack, Material material, List<String> lines) {
+        if (material == null) return;
+        for (ShapeTooltipCallback callback : tooltipCallbacks) {
+            callback.addLines(stack, material, lines);
+        }
+    }
+
+    void setContainerItem(EmptyContainerHandle containerItem) { this.containerItem = containerItem; }
+
+    @Override
+    public boolean hasContainerItem(ItemStack stack) {
+        return containerItem != null;
+    }
+
+    @Override
+    public ItemStack getContainerItem(ItemStack stack) {
+        return containerItem != null ? containerItem.getStack(1) : null;
     }
 
     @Override
@@ -159,14 +192,31 @@ public class ShapeItem extends Item implements BackedShape {
 
     void setIconName(String iconName) { this.iconNameOverride = Names.validate("item shape icon name", iconName); }
 
+    /// Draws the untinted icon at `path` as render pass 0, under the material's layers, which each draw one pass later.
+    /// A `path` naming no existing texture file draws the [ShapeIcons#EMPTY_ICON] placeholder.
+    void setBaseIcon(String path) { this.baseIconPath = path; }
+
     @Override
     @SideOnly(Side.CLIENT)
     public void registerIcons(IIconRegister register) {
-        if (MaterialLibClient.deferIconBinding()) {
-            icons.bindPlaceholder(register);
-            return;
+        if (MaterialLibClient.deferIconBinding()) icons.bindPlaceholder(register);
+        else icons.bind(register, served.get(), iconName());
+        if (baseIconPath != null) baseIcon = registerBaseIcon(register);
+    }
+
+    @SideOnly(Side.CLIENT)
+    private IIcon registerBaseIcon(IIconRegister register) {
+        if (ResourceUtil.resourceExists(ResourceUtil.getCompleteItemTextureResourceLocation(baseIconPath))) {
+            return register.registerIcon(baseIconPath);
         }
-        icons.bind(register, served.get(), iconName());
+        if (!warnedMissingBaseIcon) {
+            warnedMissingBaseIcon = true;
+            MaterialLib.LOG.warn(
+                "Item shape {} has no base icon at {}; it will render the empty placeholder instead",
+                this,
+                baseIconPath);
+        }
+        return register.registerIcon(ShapeIcons.EMPTY_ICON);
     }
 
     @Override
@@ -178,21 +228,22 @@ public class ShapeItem extends Item implements BackedShape {
     @Override
     @SideOnly(Side.CLIENT)
     public int getRenderPasses(int meta) {
-        return icons.layerCount(meta);
+        return icons.layerCount(meta) + (baseIconPath != null ? 1 : 0);
     }
 
     @Override
     @SideOnly(Side.CLIENT)
     public IIcon getIconFromDamageForRenderPass(int damage, int renderPass) {
-        return icons.layer(damage, renderPass);
+        if (baseIconPath == null) return icons.layer(damage, renderPass);
+        return renderPass == 0 ? baseIcon : icons.layer(damage, renderPass - 1);
     }
 
-    /// The material's icon, for callers that ask for a single icon. Vanilla's implementation returns the
-    /// `itemIcon` field, which shape items never assign.
+    /// The base icon when one is set, otherwise the material's icon, for callers that ask for a single icon. Vanilla's
+    /// implementation returns the `itemIcon` field, which shape items never assign.
     @Override
     @SideOnly(Side.CLIENT)
     public IIcon getIconFromDamage(int damage) {
-        return icons.get(damage);
+        return baseIconPath != null ? baseIcon : icons.get(damage);
     }
 
     /// The first layer of `material`'s icon stack on this shape, or the transparent placeholder when none resolved.
@@ -241,12 +292,18 @@ public class ShapeItem extends Item implements BackedShape {
         return icons.drawsUntinted(material.getIndex());
     }
 
-    /// The color of the stack's material at layer `renderPass`; see [#getMaterialLayerColor]. White for a damage
-    /// value carrying no live material.
+    /// The color of the stack's material at the layer drawn in `renderPass`; see [#getMaterialLayerColor]. White for
+    /// the base pass and for a damage value carrying no live material.
     @Override
     @SideOnly(Side.CLIENT)
     public int getColorFromItemStack(ItemStack stack, int renderPass) {
+        if (baseIconPath == null) return layerColor(stack, renderPass);
+        return renderPass == 0 ? 0xFFFFFFFF : layerColor(stack, renderPass - 1);
+    }
+
+    @SideOnly(Side.CLIENT)
+    private int layerColor(ItemStack stack, int layer) {
         Material material = ShapeText.materialFor(stack);
-        return material != null ? icons.layerColor(material, renderPass) : 0xFFFFFFFF;
+        return material != null ? icons.layerColor(material, layer) : 0xFFFFFFFF;
     }
 }

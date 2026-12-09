@@ -2,14 +2,11 @@ package com.ruling_0.materiallib.api;
 
 import java.util.Objects;
 
-import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.item.ItemStack;
-import net.minecraft.util.IIcon;
 
 import net.minecraftforge.fluids.FluidContainerRegistry;
 import net.minecraftforge.fluids.FluidStack;
 
-import com.gtnewhorizon.gtnhlib.util.ResourceUtil;
 import com.ruling_0.materiallib.MaterialLib;
 
 import cpw.mods.fml.relauncher.Side;
@@ -21,22 +18,18 @@ import cpw.mods.fml.relauncher.SideOnly;
 /// The container holds one fluid shape. A material that generates this shape must also generate that fluid shape;
 /// the registry enforces that at resolve.
 ///
-/// Renders the untinted container base first, then the fluid fill over it -- the texture set's texture for this
-/// shape, one pass per icon layer as [ShapeItem] draws it. The fill's first layer and its `_TOP` layer take
-/// [StandardProperties#CELL_TINT] when the material sets it, or the fluid's fill tint (see [ShapeFluid#tintOf])
-/// otherwise. Every other fill layer takes the color [ShapeItem] gives it. The container looks the same for every
-/// material, so the empty texture is a property of the shape rather than of a texture set: it defaults to
-/// `<modid>:materials/<name>_empty` in the shape's own domain, or the path
-/// [FluidInContainerShapeBuilder#emptyIcon] sets. For a path naming no existing texture file, see
-/// [#registerIcons].
+/// Draws the untinted container base under the fluid fill as a base pass; see [ShapeItem#setBaseIcon]. The fill is the
+/// texture set's texture for this shape. Its first layer and its `_TOP` layer take [StandardProperties#CELL_TINT] when
+/// the material sets it, or the fluid's fill tint (see [ShapeFluid#tintOf]) otherwise. Every other fill layer takes the
+/// color [ShapeItem] gives it. The container looks the same for every material, so the empty texture is a property of
+/// the shape rather than of a texture set: it defaults to `<modid>:materials/<name>_empty` in the shape's own domain,
+/// or the path [FluidInContainerShapeBuilder#emptyIcon] sets.
 public class ShapeFluidInContainer extends ShapeItem {
 
     private final Shape fluidShape;
     private final EmptyContainer emptyContainer;
     private final int volume;
     private final String emptyIconOverride;
-    private IIcon emptyIcon;
-    private boolean warnedMissingEmptyIcon;
 
     /// Creates a fluid-in-container shape holding `fluidShape`, `volume` millibuckets per item. `emptyContainer` is
     /// the item returned when the fluid is drained (e.g. an empty bucket), or null for a container consumed on
@@ -73,6 +66,7 @@ public class ShapeFluidInContainer extends ShapeItem {
         }
         this.volume = volume;
         this.emptyIconOverride = emptyIconOverride;
+        setBaseIcon(emptyIconPath());
     }
 
     /// The icon path registered for this container's untinted base texture: the
@@ -108,59 +102,16 @@ public class ShapeFluidInContainer extends ShapeItem {
         }
     }
 
-    /// Registers this container's fill icons, then its base icon at [#emptyIconPath], or the
-    /// [ShapeIcons#EMPTY_ICON] placeholder if that path names no existing texture file.
-    @Override
-    @SideOnly(Side.CLIENT)
-    public void registerIcons(IIconRegister register) {
-        super.registerIcons(register);
-        String path = emptyIconPath();
-        if (ResourceUtil.resourceExists(ResourceUtil.getCompleteItemTextureResourceLocation(path))) {
-            emptyIcon = register.registerIcon(path);
-            return;
-        }
-        if (!warnedMissingEmptyIcon) {
-            warnedMissingEmptyIcon = true;
-            MaterialLib.LOG.warn(
-                "Fluid container {} has no base icon at {}; it will render the empty placeholder instead",
-                this,
-                path);
-        }
-        emptyIcon = register.registerIcon(ShapeIcons.EMPTY_ICON);
-    }
-
-    /// The container base's first pass, plus one pass per fill layer.
-    @Override
-    @SideOnly(Side.CLIENT)
-    public int getRenderPasses(int meta) {
-        return super.getRenderPasses(meta) + 1;
-    }
-
-    /// The untinted container base for pass 0, and the fill's layer at `pass - 1` for every later pass.
-    @Override
-    @SideOnly(Side.CLIENT)
-    public IIcon getIconFromDamageForRenderPass(int damage, int pass) {
-        if (pass == 0) return emptyIcon;
-        return super.getIconFromDamageForRenderPass(damage, pass - 1);
-    }
-
-    /// The container base, not the fill, for callers that ask for a single icon; see [ShapeItem#getIconFromDamage].
-    @Override
-    @SideOnly(Side.CLIENT)
-    public IIcon getIconFromDamage(int damage) {
-        return emptyIcon;
-    }
-
-    /// White for the container base's first pass, the fill tint (see the class doc) for the fill layers that
-    /// [#takesBaseTint], and each other fill layer's own color (see [#getMaterialLayerColor]). Every fill pass is white
-    /// for a damage value carrying no live material and for a fill icon that [#drawsUntinted].
+    /// The fill tint (see the class doc) for the fill layers that [#takesBaseTint], and the color
+    /// [ShapeItem#getColorFromItemStack] gives every other pass.
     @Override
     @SideOnly(Side.CLIENT)
     public int getColorFromItemStack(ItemStack stack, int renderPass) {
-        if (renderPass == 0) return 0xFFFFFFFF;
         Material material = ShapeText.materialFor(stack);
-        if (material == null || drawsUntinted(material)) return 0xFFFFFFFF;
-        if (!takesBaseTint(material, renderPass - 1)) return getMaterialLayerColor(material, renderPass - 1);
+        if (renderPass == 0 || material == null || drawsUntinted(material) ||
+            !takesBaseTint(material, renderPass - 1)) {
+            return super.getColorFromItemStack(stack, renderPass);
+        }
         if (material.getProperty(StandardProperties.CELL_TINT) == null) return ShapeFluid.tintOf(material);
         return MaterialTints.color(material, StandardProperties.CELL_TINT);
     }

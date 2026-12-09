@@ -169,12 +169,6 @@ public class ShapeItem extends Item implements BackedShape {
 
     @Override
     @SideOnly(Side.CLIENT)
-    public boolean requiresMultipleRenderPasses() {
-        return true;
-    }
-
-    @Override
-    @SideOnly(Side.CLIENT)
     public int getRenderPasses(int meta) {
         return icons.layerCount(meta);
     }

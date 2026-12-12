@@ -27,8 +27,7 @@ registration methods for the primitives, while
 renderer registration. For most simple Shapes, the builders
 should suffice; however, more complex Shapes can extend
 `ShapeItem`/`ShapeBlock`/`ShapeFluid`/`ShapeFluidInContainer` to
-add custom behavior and register them through the API as owned
-Shapes.
+add custom behavior as owned Shapes.
 
 Registrations are handled through a `MaterialRegistrationEvent`
 handler. Subscribe the handler during `FMLConstructionEvent` and
@@ -64,15 +63,6 @@ the conflict resolution.
 > share a name must declare identical variants, or MaterialLib
 > will throw an error on launch.
 
-Owned Shapes, registered through a `registerXShape` method
-such as `registerItemShape`, never take part in the conflict
-resolution. An owned Shape's name must be unique, or MaterialLib
-will throw an error on launch. The owning mod registers each of
-its owned item and block Shapes with the game, under its own
-domain (`modid:name`), by calling `registerShapeWithGame` from
-its own `preInit`. MaterialLib's `init` throws an error for any
-owned Shape left unregistered.
-
 > [!TIP]
 >
 > Consider having your Shape names match their primary oredict.
@@ -82,12 +72,21 @@ owned Shape left unregistered.
 > Properties intended for other mods to read/use should be
 > declared in a publicly accessible way.
 
+Owned Shapes, registered through a `registerXShape` method
+such as `registerItemShape`, never take part in the conflict
+resolution. An owned Shape's name must be unique, or MaterialLib
+will throw an error on launch. The owning mod registers each of
+its owned item and block Shapes with the game, under its own
+domain (`modid:name`), by calling `registerShapeWithGame` from
+its own `preInit`. MaterialLib's `init` throws an error for any
+owned Shape left unregistered.
+
 > [!CAUTION]
 >
-> One should never rely on their Materials or Shapes taking
-> priority over other mods'. It is far better to handle crossmod
-> behavior explicitly, through the edits or changing behavior
-> after checking if the other mod is loaded.
+> One should never rely on their Materials or non-owned Shapes
+> taking priority over other mods'. It is far better to handle
+> crossmod behavior explicitly, through the edits or changing
+> behavior after checking if the other mod is loaded.
 
 ## Textures
 There are two supported texture systems. Both rely on

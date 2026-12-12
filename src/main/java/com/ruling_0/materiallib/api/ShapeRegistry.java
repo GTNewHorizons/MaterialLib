@@ -566,9 +566,14 @@ public final class ShapeRegistry {
 
     /// Registers an owned item or block shape with the game, followed by its oredict entries and, for a
     /// fluid-in-container shape, its container mappings. Throws [IllegalStateException] unless shapes have resolved,
-    /// `shape` is owned and not yet registered, and the active mod is the shape's mod. Invoked through
-    /// [MaterialLibAPI#registerShapeWithGame].
+    /// `shape` is owned and not yet registered, the active mod is the shape's mod, and `shape` is not a [ShapeFluid].
+    /// Invoked through [MaterialLibAPI#registerShapeWithGame].
     void registerShapeWithGame(Shape shape) {
+        if (!(shape instanceof BackedShape backed)) {
+            throw new IllegalStateException(
+                "Cannot register fluid shape " + shape.getModId() + ":" + shape.getName() +
+                    " through registerShapeWithGame.");
+        }
         if (!resolved) {
             throw new IllegalStateException(
                 "Cannot register " + shape.getModId() + ":" + shape.getName() +
@@ -577,7 +582,6 @@ public final class ShapeRegistry {
         }
         ModContainer active = Loader.instance().activeModContainer();
         owned.markRegistered(shape, active == null ? null : active.getModId());
-        BackedShape backed = (BackedShape) shape;
         backed.registerWithGame();
         registerOreDictionary(backed);
         if (backed instanceof ShapeFluidInContainer container) registerFluidContainers(container);

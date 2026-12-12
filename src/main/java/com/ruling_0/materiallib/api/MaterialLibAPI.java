@@ -55,7 +55,7 @@ public final class MaterialLibAPI {
     }
 
     /// Registers a [ShapeBlock] subclass owned by its mod and returns the shape to generate. The mod registers the
-    /// shape with the game through [#registerShapeWithGame] in its preInit. Until then, [ShapeBlock#getStack] throws.
+    /// shape with the game through [#registerShapeWithGame] in its preInit.
     public static Shape registerBlockShape(ShapeBlock block) {
         return ShapeRegistry.instance().registerOwned(block);
     }
@@ -87,8 +87,8 @@ public final class MaterialLibAPI {
     /// Registers an owned item or block shape with the game, along with its oredict entries and, for a
     /// fluid-in-container shape, its container mappings. Call it from the owning mod's preInit, once for each shape
     /// that mod registered through [#registerItemShape], [#registerBlockShape], or [#registerFluidInContainerShape].
-    /// Throws [IllegalStateException] for a shape that is not owned or is already registered, or when called from a
-    /// mod other than the shape's.
+    /// Throws [IllegalStateException] for a shape that is not owned or is already registered, when called from a
+    /// mod other than the shape's, or when passed a [ShapeFluid].
     public static void registerShapeWithGame(Shape shape) {
         ShapeRegistry.instance().registerShapeWithGame(shape);
     }

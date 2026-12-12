@@ -19,9 +19,9 @@ class ItemShapeBuilderTest {
 
     @Test
     void callbacksAppendAfterExistingLinesInAttachOrder() {
-        ShapeItem item = new ShapeItem("amod", "nanite", "nanite");
-        item.addTooltipCallback((stack, material, lines) -> lines.add("first " + material.getName()));
-        item.addTooltipCallback((stack, material, lines) -> lines.add("second"));
+        ShapeItem item = build(
+            newItemShape("nanite").tooltip((stack, material, lines) -> lines.add("first " + material.getName()))
+                .tooltip((stack, material, lines) -> lines.add("second")));
         List<String> lines = new ArrayList<>(List.of("Iron Nanites"));
 
         item.appendCallbackLines(new ItemStack(item, 1, 0), testMaterial("Iron"), lines);
@@ -31,8 +31,8 @@ class ItemShapeBuilderTest {
 
     @Test
     void callbacksSkipAStackWithNoLiveMaterial() {
-        ShapeItem item = new ShapeItem("amod", "nanite", "nanite");
-        item.addTooltipCallback((stack, material, lines) -> fail("ran without a material"));
+        ShapeItem item = build(
+            newItemShape("nanite").tooltip((stack, material, lines) -> fail("ran without a material")));
         List<String> lines = new ArrayList<>();
 
         item.appendCallbackLines(new ItemStack(item, 1, 0), null, lines);
@@ -42,19 +42,22 @@ class ItemShapeBuilderTest {
 
     @Test
     void maxStackSizeLimitsTheBuiltItemsStacks() {
-        ShapeItem item = (ShapeItem) newItemShape("electrode").maxStackSize(1).create();
+        ShapeItem item = build(newItemShape("electrode").maxStackSize(1));
 
         assertEquals(1, item.getItemStackLimit(new ItemStack(item)));
     }
 
     @Test
     void aContainerItemIsLeftBehindAndDrawsItsBaseUnderTheLayers() {
-        ShapeItem item = (ShapeItem) newItemShape("cellSolid").containerItem(boundHandle(), "amod:materials/cell_base")
-            .create();
+        ShapeItem item = build(newItemShape("cellSolid").containerItem(boundHandle(), "amod:materials/cell_base"));
 
         assertTrue(item.hasContainerItem(new ItemStack(item)));
         assertSame(containerItem, item.getContainerItem(new ItemStack(item)).getItem());
-        assertEquals(new ShapeItem("amod", "plain", "plain").getRenderPasses(0) + 1, item.getRenderPasses(0));
+        assertEquals(build(newItemShape("plain")).getRenderPasses(0) + 1, item.getRenderPasses(0));
+    }
+
+    private static ShapeItem build(ItemShapeBuilder builder) {
+        return (ShapeItem) builder.create();
     }
 
     private static ItemShapeBuilder newItemShape(String name) {

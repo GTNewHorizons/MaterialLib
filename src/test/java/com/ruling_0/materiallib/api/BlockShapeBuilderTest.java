@@ -24,22 +24,17 @@ class BlockShapeBuilderTest {
 
     @Test
     void harvestToolDefaultsToPickaxeOnlyWithAHarvestLevelHook() {
-        assertEquals("wrench",
-            blockWith(new BlockBehavior(null, null, null, (m, v) -> 1, "wrench", null, null, false, true))
-                .getHarvestTool(0));
-        assertEquals("wrench",
-            blockWith(new BlockBehavior(null, null, null, null, "wrench", null, null, false, true)).getHarvestTool(0));
-        assertEquals("pickaxe",
-            blockWith(new BlockBehavior(null, null, null, (m, v) -> 1, null, null, null, false, true))
-                .getHarvestTool(0));
-        assertNull(blockWith(BlockBehavior.NONE).getHarvestTool(0));
+        assertEquals("wrench", build(frame().harvestLevel((m, v) -> 1).harvestTool("wrench")).getHarvestTool(0));
+        assertEquals("wrench", build(frame().harvestTool("wrench")).getHarvestTool(0));
+        assertEquals("pickaxe", build(frame().harvestLevel((m, v) -> 1)).getHarvestTool(0));
+        assertNull(build(frame()).getHarvestTool(0));
     }
 
     @Test
     void placeAndBreakCallbacksRunAtThePosition() {
         List<String> calls = new ArrayList<>();
         ShapeBlock block = build(
-            new BlockShapeBuilder("testmod", "block").onPlace((w, x, y, z) -> calls.add("place " + x + y + z))
+            frame().onPlace((w, x, y, z) -> calls.add("place " + x + y + z))
                 .onBreak((w, x, y, z) -> calls.add("break " + x + y + z)));
 
         block.onBlockAdded(null, 1, 2, 3);
@@ -49,9 +44,9 @@ class BlockShapeBuilderTest {
     }
 
     @Test
-    void beaconBaseAndSpawnsDefaultOffAndOnAndFlipWhenSet() {
-        ShapeBlock plain = build(new BlockShapeBuilder("testmod", "plain"));
-        ShapeBlock set = build(new BlockShapeBuilder("testmod", "set").beaconBase().disableCreatureSpawns());
+    void beaconBaseIsOffByDefaultAndBothFlagsApplyWhenSet() {
+        ShapeBlock plain = build(frame());
+        ShapeBlock set = build(frame().beaconBase().disableCreatureSpawns());
 
         assertFalse(plain.isBeaconBase(null, 0, 0, 0, 0, 1, 0));
         assertTrue(set.isBeaconBase(null, 0, 0, 0, 0, 1, 0));
@@ -62,15 +57,7 @@ class BlockShapeBuilderTest {
         return (ShapeBlock) builder.create();
     }
 
-    private static ShapeBlock blockWith(BlockBehavior behavior) {
-        return new ShapeBlock(
-            "testmod",
-            "frame",
-            new String[] { "frame" },
-            null,
-            null,
-            null,
-            behavior,
-            null);
+    private static BlockShapeBuilder frame() {
+        return new BlockShapeBuilder("testmod", "frame");
     }
 }

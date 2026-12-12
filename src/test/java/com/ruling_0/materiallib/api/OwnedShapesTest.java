@@ -19,8 +19,7 @@ class OwnedShapesTest {
 
     @Test
     void registeringFromAnotherModFails() {
-        TestBackedShape pipe = new TestBackedShape("gregtech", "pipeTiny");
-        owned.add(pipe);
+        TestBackedShape pipe = ownedShape("pipeTiny");
         IllegalStateException e = assertThrows(IllegalStateException.class,
             () -> owned.markRegistered(pipe, "materiallib"));
         assertTrue(e.getMessage().contains("preInit"));
@@ -28,18 +27,15 @@ class OwnedShapesTest {
 
     @Test
     void registeringTwiceFails() {
-        TestBackedShape pipe = new TestBackedShape("gregtech", "pipeTiny");
-        owned.add(pipe);
+        TestBackedShape pipe = ownedShape("pipeTiny");
         owned.markRegistered(pipe, "gregtech");
         assertThrows(IllegalStateException.class, () -> owned.markRegistered(pipe, "gregtech"));
     }
 
     @Test
     void anUnregisteredOwnedShapeFailsTheCheckByName() {
-        TestBackedShape done = new TestBackedShape("gregtech", "pipeTiny");
-        TestBackedShape missed = new TestBackedShape("gregtech", "frameGt");
-        owned.add(done);
-        owned.add(missed);
+        TestBackedShape done = ownedShape("pipeTiny");
+        ownedShape("frameGt");
         owned.markRegistered(done, "gregtech");
         IllegalStateException e = assertThrows(IllegalStateException.class, owned::requireAllRegistered);
         assertTrue(e.getMessage().contains("gregtech:frameGt"));
@@ -53,5 +49,19 @@ class OwnedShapesTest {
             () -> new ShapeRegistry().registerShapeWithGame(new TestBackedShape("gregtech", "pipeTiny")));
         assertTrue(e.getMessage().contains("preInit"));
         assertTrue(e.getMessage().contains("gregtech:pipeTiny"));
+    }
+
+    @Test
+    void registeringAFluidShapeFails() {
+        IllegalStateException e = assertThrows(
+            IllegalStateException.class,
+            () -> new ShapeRegistry().registerShapeWithGame(new ShapeFluid("gregtech", "molten")));
+        assertTrue(e.getMessage().contains("fluid shape gregtech:molten"));
+    }
+
+    private TestBackedShape ownedShape(String name) {
+        TestBackedShape shape = new TestBackedShape("gregtech", name);
+        owned.add(shape);
+        return shape;
     }
 }

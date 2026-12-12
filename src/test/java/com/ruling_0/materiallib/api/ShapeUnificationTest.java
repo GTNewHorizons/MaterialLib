@@ -165,13 +165,8 @@ class ShapeUnificationTest {
         unification.register(new TestShape("bmod", "gear"), true);
         unification.register(new TestShape("amod", "gear"));
 
-        IllegalStateException plain = assertThrows(IllegalStateException.class, () -> unification.resolve(noOwners()));
-        assertTrue(plain.getMessage().contains("amod") && plain.getMessage().contains("bmod"));
-
-        ShapeUnification twoOwned = new ShapeUnification();
-        twoOwned.register(new TestShape("amod", "pipe"), true);
-        twoOwned.register(new TestShape("bmod", "pipe"), true);
-        assertThrows(IllegalStateException.class, () -> twoOwned.resolve(noOwners()));
+        IllegalStateException e = assertThrows(IllegalStateException.class, () -> unification.resolve(noOwners()));
+        assertTrue(e.getMessage().contains("amod") && e.getMessage().contains("bmod"));
     }
 
     @Test

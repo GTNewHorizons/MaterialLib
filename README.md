@@ -47,7 +47,9 @@ Where two mods register conflicting Materials/Shapes (by name),
 MaterialLib handles the conflict by first choosing the canonical
 one, which is by alphabetical mod ID, ascending. Once a
 canonical mod is chosen for an instance, it is persistent as
-long as that mod is used in that instance. MaterialLib unifies
+long as that mod is used in that instance. Registrations
+built with `withLowPrio()` lose to any registration without
+it, including a persisted canonical one. MaterialLib unifies
 non-canonical declarations onto the canonical. For Materials,
 any non-conflicting Properties, Shape generation, Families, and
 tooltips are merged in. For Shapes, just any non-conflicting

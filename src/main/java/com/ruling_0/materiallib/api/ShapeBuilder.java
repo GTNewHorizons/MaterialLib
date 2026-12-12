@@ -12,6 +12,7 @@ public abstract class ShapeBuilder<B extends ShapeBuilder<B>> {
     final String name;
     private final String kind;
     private final Map<Property<?>, Object> properties = new Reference2ObjectLinkedOpenHashMap<>();
+    private boolean lowPrio;
     private boolean built;
 
     ShapeBuilder(String modid, String name, String kind) {
@@ -36,6 +37,13 @@ public abstract class ShapeBuilder<B extends ShapeBuilder<B>> {
         return self();
     }
 
+    /// Marks this shape as low priority. It loses its name's owner election to any shape not marked low priority;
+    /// see [ShapeUnification].
+    public B withLowPrio() {
+        lowPrio = true;
+        return self();
+    }
+
     /// Registers the shape and returns the shape to generate; see [ShapeRegistry#register]. Fails if called twice,
     /// or if the builder is missing a required setting.
     public final Shape build() {
@@ -46,7 +54,8 @@ public abstract class ShapeBuilder<B extends ShapeBuilder<B>> {
         built = true;
         ServedShape shape = create();
         shape.properties().setAll(shape, properties);
-        return ShapeRegistry.instance().register(shape);
+        ShapeRegistry registry = ShapeRegistry.instance();
+        return lowPrio ? registry.registerLowPrio(shape) : registry.register(shape);
     }
 
     /// Throws an [IllegalStateException] when the builder cannot build its shape.

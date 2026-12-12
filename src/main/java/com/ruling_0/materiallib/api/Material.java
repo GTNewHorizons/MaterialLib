@@ -26,11 +26,12 @@ import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 /// any number of [Family]s. Membership, properties, and the effective shape set are only available after
 /// resolution.
 ///
-/// Two mods may declare a material with the same name without coordinating. At resolve, such declarations unify
-/// into one material carrying the union of their shapes, families, tooltip lines, and properties, keeping the
-/// owner's value for a property both declare. The owner is the mod recorded in the persisted owner store when it
-/// declares the name this session, else the alphabetically-first declaring modid. It supplies the modid, key,
-/// texture set, and lang key. A reference to a non-owning declaration reads through to the unified material.
+/// Two mods may declare a material with the same name without coordinating. At resolve, such declarations unify into
+/// one material carrying the union of their shapes, families, tooltip lines, and properties, keeping the owner's value
+/// for a property both declare. A declaration marked [MaterialBuilder#withLowPrio] owns the name only when every
+/// declaration of the name is marked. The owner is then the mod recorded in the persisted owner store when it declares
+/// the name this session, else the alphabetically-first declaring modid. It supplies the modid, key, texture set, and
+/// lang key. A reference to a non-owning declaration reads through to the unified material.
 ///
 /// A shape override ([MaterialBuilder#addShapeOverride(Shape, net.minecraft.item.Item)]) serves one shape of the
 /// material with a foreign item instead of one MaterialLib mints. A fluid override ([MaterialBuilder#addFluidOverride])
@@ -88,6 +89,8 @@ public final class Material {
     }
 
     String getModIdIgnoreCanonical() { return modid; }
+
+    boolean isLowPrio() { return declaration.lowPrio(); }
 
     /// The material's registry name, used in translation keys and oredict entries. Conventionally starts with a
     /// capital letter.

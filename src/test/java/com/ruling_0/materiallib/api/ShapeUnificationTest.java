@@ -73,6 +73,19 @@ class ShapeUnificationTest {
     }
 
     @Test
+    void aLowPrioCandidateLosesToAnyOtherCandidate() {
+        TestShape amod = new TestShape("amod", "gear");
+        TestShape bmod = new TestShape("bmod", "gear");
+        unification.registerLowPrio(amod);
+        unification.register(bmod);
+
+        Map<String, String> owners = unification.resolve(Map.of("gear", "amod"));
+
+        assertSame(bmod, unification.canonical(amod));
+        assertEquals("bmod", owners.get("gear"));
+    }
+
+    @Test
     void aPersistedNameWithNoCandidateKeepsItsOwner() {
         TestShape gear = new TestShape("amod", "gear");
         unification.register(gear);

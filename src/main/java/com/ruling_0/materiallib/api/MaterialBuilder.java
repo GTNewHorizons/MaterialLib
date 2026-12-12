@@ -31,6 +31,7 @@ public final class MaterialBuilder {
     private final List<String[]> familyKeys = new ArrayList<>();
     private final List<String> tooltipLines = new ArrayList<>(2);
     private final Map<Shape, ShapeOverride> shapeOverrides = new Reference2ObjectLinkedOpenHashMap<>();
+    private boolean lowPrio;
     private boolean built;
 
     MaterialBuilder(MaterialRegistry registry, String modid, String name, TextureSet textureSet) {
@@ -188,6 +189,13 @@ public final class MaterialBuilder {
         return this;
     }
 
+    /// Marks this declaration as low priority. It loses its name's owner election to any declaration not marked low
+    /// priority; see [Material].
+    public MaterialBuilder withLowPrio() {
+        lowPrio = true;
+        return this;
+    }
+
     /// Registers the material and returns it. Fails if a material with the same modid and name already exists or
     /// the registry has already resolved.
     public Material build() {
@@ -195,7 +203,8 @@ public final class MaterialBuilder {
             throw new IllegalStateException("Material " + Names.key(modid, name) + " was already built");
         }
         properties.put(StandardProperties.TEXTURE_SET, textureSet);
-        MaterialDeclaration declaration = new MaterialDeclaration(shapes, removedShapes, familyKeys, shapeOverrides);
+        MaterialDeclaration declaration = new MaterialDeclaration(shapes, removedShapes, familyKeys, shapeOverrides,
+            lowPrio);
         Material material = new Material(registry, modid, name, properties, shapes, tooltipLines, declaration);
         registry.register(material);
         for (String[] familyKey : familyKeys) {

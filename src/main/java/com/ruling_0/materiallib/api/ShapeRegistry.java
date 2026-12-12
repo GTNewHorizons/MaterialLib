@@ -126,6 +126,12 @@ public final class ShapeRegistry {
         return unification.register(shape);
     }
 
+    /// As [#register], for a shape that loses the election to any candidate not marked low priority.
+    Shape registerLowPrio(ServedShape shape) {
+        recordRegistration(shape);
+        return unification.registerLowPrio(shape);
+    }
+
     /// Records a shape as the sole owner of its name and returns the shape to generate. Resolve fails when any
     /// other shape declares the name.
     Shape registerOwned(ServedShape shape) {

@@ -192,7 +192,6 @@ public class ShapeItem extends Item implements BackedShape {
     void setIconName(String iconName) { this.iconNameOverride = Names.validate("item shape icon name", iconName); }
 
     /// Draws the untinted icon at `path` as render pass 0, under the material's layers, which each draw one pass later.
-    /// A `path` naming no existing texture file draws the [ShapeIcons#EMPTY_ICON] placeholder.
     void setBaseIcon(String path) { this.baseIconPath = path; }
 
     @Override
@@ -211,7 +210,7 @@ public class ShapeItem extends Item implements BackedShape {
         if (!warnedMissingBaseIcon) {
             warnedMissingBaseIcon = true;
             MaterialLib.LOG.warn(
-                "Item shape {} has no base icon at {}; it will render the empty placeholder instead",
+                "Item shape {} has no base icon at {} and renders the empty placeholder",
                 this,
                 baseIconPath);
         }
@@ -237,8 +236,8 @@ public class ShapeItem extends Item implements BackedShape {
         return renderPass == 0 ? baseIcon : icons.layer(damage, renderPass - 1);
     }
 
-    /// The base icon when one is set, otherwise the material's icon, for callers that ask for a single icon. Vanilla's
-    /// implementation returns the `itemIcon` field, which shape items never assign.
+    /// The base icon when one is set, otherwise the material's icon. Vanilla's implementation returns the `itemIcon`
+    /// field, which shape items never assign.
     @Override
     @SideOnly(Side.CLIENT)
     public IIcon getIconFromDamage(int damage) {

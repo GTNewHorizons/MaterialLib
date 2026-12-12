@@ -55,8 +55,7 @@ public final class MaterialLibAPI {
     }
 
     /// Registers a [ShapeBlock] subclass owned by its mod and returns the shape to generate. The mod registers the
-    /// shape with the game through [#registerShapeWithGame] in its preInit.
-    /// The block has no item, so its stacks are not valid before then.
+    /// shape with the game through [#registerShapeWithGame] in its preInit. Until then, [ShapeBlock#getStack] throws.
     public static Shape registerBlockShape(ShapeBlock block) {
         return ShapeRegistry.instance().registerOwned(block);
     }

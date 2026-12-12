@@ -3,9 +3,7 @@ package com.ruling_0.materiallib.api;
 import it.unimi.dsi.fastutil.objects.Reference2BooleanLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Reference2BooleanMap;
 
-/// Tracks which owned backed shapes their mod has registered with the game.
-///
-/// An owned shape is registered by its own mod, through [MaterialLibAPI#registerShapeWithGame] from that mod's preInit.
+/// Tracks which owned shapes their mods have registered with the game; see [MaterialLibAPI#registerShapeWithGame].
 final class OwnedShapes {
 
     private final Reference2BooleanMap<Shape> registered = new Reference2BooleanLinkedOpenHashMap<>();

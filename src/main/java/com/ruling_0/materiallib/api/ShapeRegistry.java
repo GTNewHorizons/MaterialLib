@@ -565,8 +565,9 @@ public final class ShapeRegistry {
     }
 
     /// Registers an owned item or block shape with the game, followed by its oredict entries and, for a
-    /// fluid-in-container shape, its container mappings. Throws [IllegalStateException] unless `shape` is owned, not
-    /// yet registered, and the active mod is the shape's mod. Invoked through [MaterialLibAPI#registerShapeWithGame].
+    /// fluid-in-container shape, its container mappings. Throws [IllegalStateException] unless shapes have resolved,
+    /// `shape` is owned and not yet registered, and the active mod is the shape's mod. Invoked through
+    /// [MaterialLibAPI#registerShapeWithGame].
     void registerShapeWithGame(Shape shape) {
         if (!resolved) {
             throw new IllegalStateException(

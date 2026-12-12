@@ -21,8 +21,8 @@ import cpw.mods.fml.relauncher.SideOnly;
 /// Draws the untinted container base first, under the fluid fill. The fill is the texture set's texture for this
 /// shape. Its first layer and its `_TOP` layer take [StandardProperties#CELL_TINT] when the material sets it, or the
 /// fluid's fill tint (see [ShapeFluid#tintOf]) otherwise. Every other fill layer takes the color [ShapeItem] gives it.
-/// The container looks the same for every material, so the empty texture is a property of the shape rather than of a
-/// texture set: it defaults to `<modid>:materials/<name>_empty` in the shape's own domain, or the path
+/// The container looks the same for every material, so the empty texture belongs to the shape, not to a texture set. It
+/// defaults to `<modid>:materials/<name>_empty` in the shape's own domain, or the path
 /// [FluidInContainerShapeBuilder#emptyIcon] sets. A path naming no texture file draws a transparent placeholder.
 public class ShapeFluidInContainer extends ShapeItem {
 

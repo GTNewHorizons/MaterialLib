@@ -10,6 +10,7 @@ import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EnumCreatureType;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemBlock;
@@ -33,11 +34,13 @@ import cpw.mods.fml.relauncher.SideOnly;
 /// from each material's [TextureSet], the [StandardProperties#TINT] color, a creative-tab entry per material, and
 /// dropping the placed metadata. A per-material icon tried ahead of the texture set comes from [#iconPathFor] (a
 /// subclass override) or a [BlockShapeBuilder#iconPath] pather. Create and register the block inside the owning mod's
-/// [MaterialRegistrationEvent] handler. MaterialLib registers the chosen owner's block under its own domain; see
-/// [ShapeOwnerStore].
+/// [MaterialRegistrationEvent] handler. A subclass registered through [MaterialLibAPI#registerBlockShape] is registered
+/// with the game by its own mod, through [MaterialLibAPI#registerShapeWithGame]. Until then it has no item, so an
+/// override of [#bindServedMaterials] cannot build its stacks. The elected owner's block of every other shape is
+/// registered under MaterialLib's domain; see [ShapeOwnerStore].
 ///
-/// Variant blocks ([ShapeBlockVariants]) and the drop, hardness, resistance and harvest hooks are configured through
-/// [BlockShapeBuilder].
+/// Variant blocks ([ShapeBlockVariants]) and the drop, hardness, resistance, harvest, place, break, beacon, and spawn
+/// hooks are configured through [BlockShapeBuilder].
 ///
 /// [#registerBlockIcons] switches a block on the vanilla render type to [ShapeBlockRenderingHandler]'s when a served
 /// material binds more than one icon layer (see [TextureSet]) or glows (see [StandardProperties#EMISSIVE_LAYERS]),
@@ -155,9 +158,16 @@ public class ShapeBlock extends Block implements BackedShape {
         return props;
     }
 
+    /// Throws [IllegalStateException] before this block is registered with the game.
     @Override
     public ItemStack getStack(Material material, int amount) {
-        return new ItemStack(this, amount, material.getIndex());
+        Item item = Item.getItemFromBlock(this);
+        if (item == null) {
+            throw new IllegalStateException(
+                "Cannot build a stack of " + Names.key(modid, name) +
+                    " before its block is registered with the game. An owned shape's mod registers it through MaterialLibAPI.registerShapeWithGame in preInit.");
+        }
+        return new ItemStack(item, amount, material.getIndex());
     }
 
     @Override
@@ -446,6 +456,28 @@ public class ShapeBlock extends Block implements BackedShape {
     @Override
     public boolean canSilkHarvest(World world, EntityPlayer player, int x, int y, int z, int metadata) {
         return behavior.drops() == null && super.canSilkHarvest(world, player, x, y, z, metadata);
+    }
+
+    @Override
+    public void onBlockAdded(World world, int x, int y, int z) {
+        super.onBlockAdded(world, x, y, z);
+        if (behavior.onPlace() != null) behavior.onPlace().run(world, x, y, z);
+    }
+
+    @Override
+    public void breakBlock(World world, int x, int y, int z, Block block, int meta) {
+        if (behavior.onBreak() != null) behavior.onBreak().run(world, x, y, z);
+        super.breakBlock(world, x, y, z, block, meta);
+    }
+
+    @Override
+    public boolean isBeaconBase(IBlockAccess world, int x, int y, int z, int beaconX, int beaconY, int beaconZ) {
+        return behavior.beaconBase();
+    }
+
+    @Override
+    public boolean canCreatureSpawn(EnumCreatureType type, IBlockAccess world, int x, int y, int z) {
+        return behavior.creatureSpawns() && super.canCreatureSpawn(type, world, x, y, z);
     }
 
     private static Material materialAt(World world, int x, int y, int z) {

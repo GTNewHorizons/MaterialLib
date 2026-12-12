@@ -19,6 +19,10 @@ public final class BlockShapeBuilder extends ShapeBuilder<BlockShapeBuilder> {
     private BlockFloatFunction resistanceFn;
     private BlockHarvestLevelFunction harvestLevelFn;
     private String harvestTool;
+    private BlockPositionCallback onPlace;
+    private BlockPositionCallback onBreak;
+    private boolean beaconBase;
+    private boolean creatureSpawns = true;
     private IconPather iconPather;
 
     BlockShapeBuilder(String modid, String name) {
@@ -110,6 +114,32 @@ public final class BlockShapeBuilder extends ShapeBuilder<BlockShapeBuilder> {
         return this;
     }
 
+    /// Runs `callback` on the server after a block of this shape is placed in the world. A second call replaces the
+    /// first.
+    public BlockShapeBuilder onPlace(BlockPositionCallback callback) {
+        this.onPlace = Objects.requireNonNull(callback, "callback must not be null");
+        return this;
+    }
+
+    /// Runs `callback` on the server when a block of this shape is broken or replaced, once the world holds the
+    /// replacing block. A second call replaces the first.
+    public BlockShapeBuilder onBreak(BlockPositionCallback callback) {
+        this.onBreak = Objects.requireNonNull(callback, "callback must not be null");
+        return this;
+    }
+
+    /// Lets a pyramid of this shape's blocks power a beacon. Blocks are not beacon bases by default.
+    public BlockShapeBuilder beaconBase() {
+        this.beaconBase = true;
+        return this;
+    }
+
+    /// Stops creatures spawning on top of this shape's blocks. Creatures spawn as vanilla allows by default.
+    public BlockShapeBuilder disableCreatureSpawns() {
+        this.creatureSpawns = false;
+        return this;
+    }
+
     /// Sets the per-material icon path override, tried ahead of the material's texture set; see [IconPather].
     public BlockShapeBuilder iconPath(IconPather pather) {
         this.iconPather = Objects.requireNonNull(pather, "pather must not be null");
@@ -127,7 +157,16 @@ public final class BlockShapeBuilder extends ShapeBuilder<BlockShapeBuilder> {
     @Override
     ServedShape create() {
         String[] prefixes = prefixesOrName(oreDicts);
-        BlockBehavior behavior = new BlockBehavior(dropsFn, hardnessFn, resistanceFn, harvestLevelFn, harvestTool);
+        BlockBehavior behavior = new BlockBehavior(
+            dropsFn,
+            hardnessFn,
+            resistanceFn,
+            harvestLevelFn,
+            harvestTool,
+            onPlace,
+            onBreak,
+            beaconBase,
+            creatureSpawns);
         if (variants != null) {
             return ShapeBlockVariants
                 .create(modid, name, prefixes, List.of(variants), variantBases, behavior, iconPather, iconName);

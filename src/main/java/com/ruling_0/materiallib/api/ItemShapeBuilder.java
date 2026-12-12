@@ -1,5 +1,7 @@
 package com.ruling_0.materiallib.api;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 
 /// Builds and registers a simple item [Shape] backed by a [ShapeItem]. Obtained from [MaterialLibAPI#newItemShape] and
@@ -9,6 +11,10 @@ public final class ItemShapeBuilder extends ShapeBuilder<ItemShapeBuilder> {
 
     private String[] oreDicts;
     private String iconName;
+    private final List<ShapeTooltipCallback> tooltipCallbacks = new ArrayList<>();
+    private int maxStackSize = 64;
+    private EmptyContainerHandle containerItem;
+    private String emptyIcon;
 
     ItemShapeBuilder(String modid, String name) {
         super(modid, name, "Item shape");
@@ -30,11 +36,42 @@ public final class ItemShapeBuilder extends ShapeBuilder<ItemShapeBuilder> {
         return this;
     }
 
+    /// Adds a callback appending tooltip lines to this shape's stacks. Callbacks run after MaterialLib's own lines, in
+    /// attach order, and only for a stack whose damage maps to a live material. Defaults to none.
+    public ItemShapeBuilder tooltip(ShapeTooltipCallback callback) {
+        tooltipCallbacks.add(Objects.requireNonNull(callback, "callback must not be null"));
+        return this;
+    }
+
+    /// Sets the largest stack this shape's items form, from 1 to 64. Defaults to 64.
+    public ItemShapeBuilder maxStackSize(int size) {
+        if (size < 1 || size > 64) {
+            throw new IllegalArgumentException("maxStackSize must be between 1 and 64, was " + size);
+        }
+        this.maxStackSize = size;
+        return this;
+    }
+
+    /// Sets the item left behind when a stack of this shape is used in crafting, and draws the untinted icon at
+    /// `emptyIcon` as the first render pass, under the material's layers. A path naming no existing texture file draws
+    /// a transparent placeholder. Defaults to no container item and no base pass.
+    public ItemShapeBuilder containerItem(EmptyContainerHandle container, String emptyIcon) {
+        this.containerItem = Objects.requireNonNull(container, "container must not be null");
+        this.emptyIcon = Objects.requireNonNull(emptyIcon, "emptyIcon must not be null");
+        return this;
+    }
+
     @Override
     ServedShape create() {
         ShapeItem shape = new ShapeItem(modid, name, prefixesOrName(oreDicts));
         if (iconName != null) {
             shape.setIconName(iconName);
+        }
+        tooltipCallbacks.forEach(shape::addTooltipCallback);
+        shape.setMaxStackSize(maxStackSize);
+        if (containerItem != null) {
+            shape.setContainerItem(containerItem);
+            shape.setBaseIcon(emptyIcon);
         }
         return shape;
     }

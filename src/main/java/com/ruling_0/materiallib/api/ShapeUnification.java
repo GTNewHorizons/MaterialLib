@@ -20,8 +20,9 @@ import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 /// Two mods may each declare a shape called `gear` without knowing about each other; their gears should end up
 /// as one item. Every shape registered for a name is a candidate to own it. The owner is elected once, at
 /// [#resolve], through [OwnerElection] with the owners persisted in the instance's [ShapeOwnerStore]. A candidate
-/// registered through [#registerLowPrio] loses to any other. [#canonical] maps any candidate back to the canonical
-/// shape, so a material that generated a non-owning shape still resolves to the one backing item.
+/// registered through [#registerLowPrio] loses to any candidate not registered that way. [#canonical] maps any
+/// candidate back to the canonical shape, so a material that generated a non-owning shape still resolves to the one
+/// backing item.
 ///
 /// Shapes registered through `MaterialLibAPI.registerXShape` are owned: they are never elected and must have a
 /// unique name. Any other candidate for an owned shape's name fails [#resolve].
@@ -81,8 +82,7 @@ final class ShapeUnification {
             ServedShape owned = ownedCandidate(candidates);
             ServedShape canonical = owned != null ? requireSoleCandidate(name, owned, candidates) :
                 OwnerElection.chooseCandidate("Shape", name, candidates, Shape::getModId, lowPrioShapes::contains,
-                    persistedOwners.get(name),
-                    "registered");
+                    persistedOwners.get(name), "registered");
             String ownerModid = canonical.getModId();
             canonicalByName.put(name, canonical);
             for (ServedShape candidate : candidates) {

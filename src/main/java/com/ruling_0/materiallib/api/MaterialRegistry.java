@@ -152,7 +152,8 @@ public final class MaterialRegistry {
             String name = entry.getKey();
             List<Material> candidates = entry.getValue();
             String ownerModid = OwnerElection
-                .choose("Material", name, candidates, Material::getModId, persistedOwners.get(name), "declared");
+                .choose("Material", name, candidates, Material::getModId, Material::isLowPrio,
+                    persistedOwners.get(name), "declared");
             assignedOwners.put(name, ownerModid);
             if (candidates.size() == 1) continue;
             candidates.sort(Comparator.comparing(Material::getModId));

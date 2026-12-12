@@ -28,7 +28,8 @@ import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 ///
 /// Two mods may declare a material with the same name without coordinating. At resolve, such declarations unify
 /// into one material carrying the union of their shapes, families, tooltip lines, and properties, keeping the
-/// owner's value for a property both declare. The owner is the mod recorded in the persisted owner store when it
+/// owner's value for a property both declare. A declaration marked [MaterialBuilder#withLowPrio] loses the name
+/// to any other declaration. Among the rest, the owner is the mod recorded in the persisted owner store when it
 /// declares the name this session, else the alphabetically-first declaring modid. It supplies the modid, key,
 /// texture set, and lang key. A reference to a non-owning declaration reads through to the unified material.
 ///
@@ -88,6 +89,8 @@ public final class Material {
     }
 
     String getModIdIgnoreCanonical() { return modid; }
+
+    boolean isLowPrio() { return declaration.lowPrio(); }
 
     /// The material's registry name, used in translation keys and oredict entries. Conventionally starts with a
     /// capital letter.

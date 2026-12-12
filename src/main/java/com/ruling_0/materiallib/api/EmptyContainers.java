@@ -44,7 +44,7 @@ final class EmptyContainers {
         for (Map.Entry<String, List<EmptyContainerHandle>> entry : candidatesByName.entrySet()) {
             String name = entry.getKey();
             EmptyContainerHandle owner = OwnerElection.chooseCandidate("Empty container", name, entry.getValue(),
-                EmptyContainerHandle::getModId, null, "registered");
+                EmptyContainerHandle::getModId, handle -> false, null, "registered");
             owners.put(name, owner);
         }
         resolved = true;

@@ -12,9 +12,9 @@ import it.unimi.dsi.fastutil.objects.ReferenceLinkedOpenHashSet;
 /// it folds into. Unification merges every declaration's shapes onto the owner, but which [ShapeOverride] survives
 /// depends on which declaration generates the shape.
 record MaterialDeclaration(Set<Shape> shapes, Set<Shape> removedShapes, List<String[]> familyKeys,
-                           Map<Shape, ShapeOverride> overrides) {
+                           Map<Shape, ShapeOverride> overrides, boolean lowPrio) {
 
-    static final MaterialDeclaration EMPTY = new MaterialDeclaration(Set.of(), Set.of(), List.of(), Map.of());
+    static final MaterialDeclaration EMPTY = new MaterialDeclaration(Set.of(), Set.of(), List.of(), Map.of(), false);
 
     MaterialDeclaration {
         shapes = new ReferenceLinkedOpenHashSet<>(shapes);

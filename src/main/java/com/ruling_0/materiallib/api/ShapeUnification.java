@@ -72,7 +72,8 @@ final class ShapeUnification {
             List<ServedShape> candidates = entry.getValue();
             ServedShape owned = ownedCandidate(candidates);
             ServedShape canonical = owned != null ? requireSoleCandidate(name, owned, candidates) :
-                OwnerElection.chooseCandidate("Shape", name, candidates, Shape::getModId, persistedOwners.get(name),
+                OwnerElection.chooseCandidate("Shape", name, candidates, Shape::getModId, candidate -> false,
+                    persistedOwners.get(name),
                     "registered");
             String ownerModid = canonical.getModId();
             canonicalByName.put(name, canonical);

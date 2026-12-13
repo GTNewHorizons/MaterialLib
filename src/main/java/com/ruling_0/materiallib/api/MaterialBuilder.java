@@ -76,7 +76,8 @@ public final class MaterialBuilder {
     /// Marks whether the material's fluid in `fluid` can be placed in the world from a container shape that places
     /// fluid (see [ShapeFluidInContainer]). The default is false.
     ///
-    /// Has no effect unless the material generates `fluid`. Rejects a non-fluid shape.
+    /// Has no effect unless the material generates `fluid` with its own fluid, not one from a fluid override. Rejects a
+    /// non-fluid shape.
     ///
     /// Turning a pair off removes its block, and worlds holding that block report it missing on load.
     public MaterialBuilder setPlaceable(Shape fluid, boolean placeable) {

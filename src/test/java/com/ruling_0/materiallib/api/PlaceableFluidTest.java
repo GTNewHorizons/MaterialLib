@@ -1,5 +1,6 @@
 package com.ruling_0.materiallib.api;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -24,6 +25,16 @@ class PlaceableFluidTest {
         assertThrows(
             IllegalArgumentException.class,
             () -> registry.newMaterial("amod", "TestGold", texture).setPlaceable(new TestShape("amod", "plate"), true));
+    }
+
+    @Test
+    void aPlaceablePairWithoutItsOwnFluidGetsNoBlock() {
+        ShapeFluid molten = new ShapeFluid("amod", "molten");
+        registry.newMaterial("amod", "TestIron", texture).setPlaceable(molten, true).build();
+        registry.resolve();
+        molten.bindServedMaterials(new Material[] { registry.getMaterial("amod", "TestIron") });
+
+        assertEquals(0, molten.registerBlocks());
     }
 
     @Test

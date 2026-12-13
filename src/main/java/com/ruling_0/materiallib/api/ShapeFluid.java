@@ -250,8 +250,8 @@ public class ShapeFluid implements ServedShape {
             Fluid fluid = fluidsByIndex.get(material.getIndex());
             if (!(fluid instanceof MaterialFluid)) {
                 MaterialLib.LOG.warn(
-                    "Fluid {} of {} is registered elsewhere; it will not be placeable",
-                    fluid.getName(),
+                    "Fluid shape {} serves {} with another mod's fluid; it will not be placeable",
+                    this,
                     material.getKey());
                 continue;
             }

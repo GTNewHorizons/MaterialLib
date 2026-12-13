@@ -90,7 +90,7 @@ public class ShapeFluid implements ServedShape {
     }
 
     /// As [#ShapeFluid(String, String, FluidNamer, FluidConfigurer)], additionally setting this shape's [IconPather],
-    /// [FluidBlockKindChooser] and [FluidBlockConfigurer]. A null pather sets none, a null chooser defaults to
+    /// [FluidBlockKindChooser], and [FluidBlockConfigurer]. A null pather sets none, a null chooser defaults to
     /// [FluidBlockKindChooser#DEFAULT], and a null block configurer performs no extra configuration.
     protected ShapeFluid(String modid, String name, FluidNamer namer, FluidConfigurer configurer, IconPather iconPather,
                          FluidBlockKindChooser kindChooser, FluidBlockConfigurer blockConfigurer) {
@@ -151,7 +151,7 @@ public class ShapeFluid implements ServedShape {
         return null;
     }
 
-    /// Logs where `candidate`, a fluid shape unified onto this one, would have named, configured or chosen block
+    /// Logs where `candidate`, a fluid shape unified onto this one, would have named, configured, or chosen block
     /// kinds for this shape's fluids differently, or configured their blocks differently.
     void logCandidateDivergence(ShapeFluid candidate) {
         try {

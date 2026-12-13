@@ -39,7 +39,7 @@ instead. What a placed fluid does to entities, such as letting
 them swim or setting them on fire, follows its temperature and
 gas flag by default. `FluidShapeBuilder#blockKind` chooses it
 per Material instead. Behaviors attach through
-`editShape(...)` with `onFluidContact`, `onFluidTick` and
+`editShape(...)` with `onFluidContact`, `onFluidTick`, and
 `onFluidNeighborChange`. Each placeable pair registers its block
 as `materiallib:fluid.<fluidName>`, and turning a pair off
 removes that block from worlds.

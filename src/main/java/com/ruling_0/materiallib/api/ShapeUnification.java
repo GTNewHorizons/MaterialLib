@@ -13,24 +13,44 @@ import com.ruling_0.materiallib.MaterialLib;
 import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 
 /// Collapses shapes that share a name down to a single canonical shape with one owning mod.
 ///
 /// Two mods may each declare a shape called `gear` without knowing about each other; their gears should end up
 /// as one item. Every shape registered for a name is a candidate to own it. The owner is elected once, at
-/// [#resolve], through [OwnerElection] with the owners persisted in the instance's [ShapeOwnerStore].
-/// [#canonical] maps any candidate back to the canonical shape, so a material that generated a non-owning shape still
-/// resolves to the one backing item.
+/// [#resolve], through [OwnerElection] with the owners persisted in the instance's [ShapeOwnerStore]. A candidate
+/// registered through [#registerLowPrio] loses to any candidate not registered that way. [#canonical] maps any
+/// candidate back to the canonical shape, so a material that generated a non-owning shape still resolves to the one
+/// backing item.
+///
+/// Shapes registered through `MaterialLibAPI.registerXShape` are owned: they are never elected and must have a
+/// unique name. Any other candidate for an owned shape's name fails [#resolve].
 final class ShapeUnification {
 
     private final Object2ObjectLinkedOpenHashMap<String, List<ServedShape>> candidatesByName = new Object2ObjectLinkedOpenHashMap<>();
     private final Object2ObjectLinkedOpenHashMap<String, ServedShape> canonicalByName = new Object2ObjectLinkedOpenHashMap<>();
     private final Reference2ObjectOpenHashMap<ServedShape, ServedShape> aliasToCanonical = new Reference2ObjectOpenHashMap<>();
+    private final Set<ServedShape> ownedShapes = new ReferenceOpenHashSet<>();
+    private final Set<ServedShape> lowPrioShapes = new ReferenceOpenHashSet<>();
     private boolean resolved;
 
     /// Records a shape as a candidate to own its name and returns it. The owner is not chosen until [#resolve].
     /// Registering the same instance twice records it once.
     Shape register(ServedShape shape) {
+        return register(shape, false);
+    }
+
+    /// As [#register(ServedShape)], for a candidate that loses the election to any candidate not registered this way.
+    Shape registerLowPrio(ServedShape shape) {
+        register(shape);
+        lowPrioShapes.add(shape);
+        return shape;
+    }
+
+    /// Records a shape as a candidate, or as the owner of its name when `owned`. Registering the same instance
+    /// twice records it once.
+    Shape register(ServedShape shape, boolean owned) {
         requireRegistration("register a shape");
         Names.validate(shape);
         List<ServedShape> candidates = candidatesByName.get(shape.getName());
@@ -41,7 +61,12 @@ final class ShapeUnification {
         if (!candidates.contains(shape)) {
             candidates.add(shape);
         }
+        if (owned) ownedShapes.add(shape);
         return shape;
+    }
+
+    boolean isOwned(Shape shape) {
+        return ownedShapes.contains(shape);
     }
 
     /// Chooses the owner of every registered name and returns the full `name -> ownerModid` assignment to persist,
@@ -54,8 +79,10 @@ final class ShapeUnification {
         for (Map.Entry<String, List<ServedShape>> entry : candidatesByName.entrySet()) {
             String name = entry.getKey();
             List<ServedShape> candidates = entry.getValue();
-            ServedShape canonical = OwnerElection.chooseCandidate("Shape", name, candidates, Shape::getModId,
-                persistedOwners.get(name), "registered");
+            ServedShape owned = ownedCandidate(candidates);
+            ServedShape canonical = owned != null ? requireSoleCandidate(name, owned, candidates) :
+                OwnerElection.chooseCandidate("Shape", name, candidates, Shape::getModId, lowPrioShapes::contains,
+                    persistedOwners.get(name), "registered");
             String ownerModid = canonical.getModId();
             canonicalByName.put(name, canonical);
             for (ServedShape candidate : candidates) {
@@ -107,6 +134,24 @@ final class ShapeUnification {
                 loser.properties().redirectTo(winner.properties());
             }
         }
+    }
+
+    private ServedShape ownedCandidate(List<ServedShape> candidates) {
+        for (ServedShape candidate : candidates) {
+            if (ownedShapes.contains(candidate)) return candidate;
+        }
+        return null;
+    }
+
+    private static ServedShape requireSoleCandidate(String name, ServedShape owned, List<ServedShape> candidates) {
+        if (candidates.size() == 1) return owned;
+        List<String> keys = new ObjectArrayList<>();
+        for (ServedShape candidate : candidates) {
+            keys.add(candidate.getModId() + ":" + name);
+        }
+        throw new IllegalStateException(
+            "Shape " + name + " is owned by " + owned.getModId() +
+                ". An owned shape's name must be unique, but it has candidates " + keys);
     }
 
     /// Rejects a name whose candidates declare different variant lists.

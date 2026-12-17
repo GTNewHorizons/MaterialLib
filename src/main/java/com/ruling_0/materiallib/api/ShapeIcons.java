@@ -1,5 +1,6 @@
 package com.ruling_0.materiallib.api;
 
+import java.util.BitSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Function;
@@ -16,16 +17,18 @@ import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 
-/// The per-material icon layer stacks of an item or block shape, keyed by material index. Once [#bind] has run,
-/// [#get] and [#layer] never return null: an index that bound no icon resolves to the transparent [#EMPTY_ICON]
-/// placeholder. See [TextureSet] for the files a stack is built from and the tints its layers take. A resource-pack
-/// file at [#overridePath] reskins a single material, outranks every other source, and draws untinted
-/// ([#isOverride]). [#resolvePath] gives the full source order.
+/// The per-material icon layer stacks of an item or block shape, keyed by material index. Once [#bind] has run, [#get]
+/// and [#layer] never return null: an index that bound no icon resolves to the transparent [#EMPTY_ICON] placeholder.
+/// See [TextureSet] for the files a stack is built from and the tints its layers take. A resource-pack file at
+/// [#overridePath] reskins a single material, outranks every other source, and draws untinted ([#isOverride]).
+/// [#resolvePath] gives the full source order. Without an override base, the base, the numbered layers as one group,
+/// the `_TOP`, and the `_OVERLAY` each come from the first source carrying them, the override location first. Override
+/// parts over other art draw untinted ([#isOverrideLayer]).
 ///
-/// On a palette-enabled instance, a material carrying [StandardProperties#PALETTE] whose art resolved from a texture
-/// set binds one baked sprite in place of the stack, with every layer flattened and recolored through the palette.
-/// It then reports a single layer and white from [#layerColor] ([#isPaletteBaked]). Override and per-material art
-/// are never baked.
+/// On a palette-enabled instance, a material with a palette png ([PaletteRef]) whose art resolved from a texture set
+/// binds the sprites from [PaletteSprites#bake] in place of the stack. Every layer then reports white from
+/// [#layerColor] ([#isPaletteBaked]). Override parts are composited as drawn. A stack with an override base or any part
+/// from the per-material path is never baked.
 final class ShapeIcons {
 
     /// The transparent placeholder icon path, present on both the item and block atlases.
@@ -34,27 +37,45 @@ final class ShapeIcons {
     /// The suffix marking a shape texture's companion overlay layer, appended to the base icon path.
     static final String OVERLAY_SUFFIX = "_OVERLAY";
 
+    /// The suffix marking a shape texture's companion top layer, appended to the base icon path. The top layer draws
+    /// over the numbered layers and under the overlay.
+    static final String TOP_SUFFIX = "_TOP";
+
     /// The suffix marking one numbered layer of a shape texture, appended to the base icon path together with the
     /// layer's 1-based number.
     static final String LAYER_SUFFIX = "_LAYER";
 
-    /// The resource-pack override root; see [#resolvePath].
-    static final String OVERRIDE_ROOT = MaterialLib.MODID + ":mloverrides/";
+    /// The directory holding resource-pack override art inside a material's mod domain; see [#overridePath].
+    static final String OVERRIDE_DIR = "mloverrides/";
 
-    /// The art one material's stack draws, in the order [#registerStack] binds it: the resolved base path, the
-    /// numbered layer paths above it, and the `_OVERLAY` path or null when the art carries none.
-    record StackPaths(String base, List<String> layers, String overlay) {}
+    /// The texture paths of one material's stack, in draw order: the resolved base, the numbered layers above it, the
+    /// `_TOP`, and the `_OVERLAY`. `top` and `overlay` are null when the stack lacks that layer.
+    record StackPaths(String base, List<String> layers, String top, String overlay) {
 
-    /// Bakes one stack of art into a single palette-colored atlas sprite, or returns null to leave the material on
-    /// the tint path.
+        /// The layers above the base that a palette recolors, in draw order: the numbered layers, then the `_TOP`.
+        List<String> paletteLayers() {
+            if (top == null) return layers;
+            List<String> paletteLayers = new ObjectArrayList<>(layers);
+            paletteLayers.add(top);
+            return paletteLayers;
+        }
+    }
+
+    /// The icons baked for one stack, in draw order, and whether the last of them is the uncolored `_OVERLAY`. More
+    /// than one icon means the stack draws in passes.
+    record PaletteIcons(IIcon[] icons, boolean endsWithOverlay) {}
+
+    /// Bakes one stack of art through `material`'s palette, or returns null to leave the material on the tint path.
     interface PaletteBinder {
 
-        IIcon bake(IIconRegister register, boolean isItem, StackPaths stack, PaletteRef palette);
+        PaletteIcons bake(IIconRegister register, boolean isItem, StackPaths stack, Material material);
     }
 
     private final Int2ObjectMap<IIcon[]> layersByIndex = new Int2ObjectOpenHashMap<>();
+    private final IntOpenHashSet topIndices = new IntOpenHashSet();
     private final IntOpenHashSet overlayIndices = new IntOpenHashSet();
     private final IntOpenHashSet overrideIndices = new IntOpenHashSet();
+    private final Int2ObjectMap<BitSet> overrideLayers = new Int2ObjectOpenHashMap<>();
     private final IntOpenHashSet paletteIndices = new IntOpenHashSet();
     private final boolean isItem;
     private final Predicate<String> exists;
@@ -71,8 +92,7 @@ final class ShapeIcons {
         this(isItem, exists, null, false);
     }
 
-    /// As [#ShapeIcons(boolean)], baking the art of a material carrying [StandardProperties#PALETTE] when
-    /// `paletteEnabled`.
+    /// As [#ShapeIcons(boolean)], baking the art of a material with a palette png when `paletteEnabled`.
     ShapeIcons(boolean isItem, boolean paletteEnabled) {
         this(isItem, path -> textureExists(path, isItem), null, paletteEnabled);
     }
@@ -109,7 +129,6 @@ final class ShapeIcons {
         if (paletteBinder == null && paletteEnabled) paletteBinder = PaletteSprites::bake;
         bindPlaceholder(register);
         List<String> unbound = null;
-        List<String> unpaletted = null;
         int generating = 0;
         for (Material material : materials) {
             boolean marker = isMarker(material);
@@ -124,35 +143,34 @@ final class ShapeIcons {
                 continue;
             }
             int index = material.getIndex();
-            StackPaths stack = discoverStack(path);
-            if (path.startsWith(OVERRIDE_ROOT)) {
+            List<String> roots = isOverridePath(path) ? List.of(path) :
+                partRoots(material, shapeNameCandidates, perMaterial);
+            StackPaths stack = discoverStack(path, roots);
+            if (isOverridePath(path)) {
                 overrideIndices.add(index);
             }
-            else if (!Objects.equals(path, perMaterial)) {
-                PaletteRef palette = material.getProperty(StandardProperties.PALETTE);
-                if (paletteBinder != null && palette != null) {
-                    IIcon baked = paletteBinder.bake(register, isItem, stack, palette);
-                    if (baked != null) {
-                        layersByIndex.put(index, new IIcon[] { baked });
-                        paletteIndices.add(index);
-                        continue;
-                    }
-                    if (unpaletted == null) unpaletted = new ObjectArrayList<>();
-                    unpaletted.add(material.getKey());
+            else if (paletteBinder != null && !hasPartFrom(stack, perMaterial)) {
+                PaletteIcons baked = paletteBinder.bake(register, isItem, stack, material);
+                if (baked != null) {
+                    layersByIndex.put(index, baked.icons());
+                    paletteIndices.add(index);
+                    if (baked.endsWithOverlay()) overlayIndices.add(index);
+                    continue;
                 }
             }
             layersByIndex.put(index, registerStack(register, index, stack));
         }
         warnUnbound(unbound, generating, shapeNameCandidates);
-        warnUnbaked(unpaletted, generating);
     }
 
     /// Binds only the transparent placeholder, dropping any per-material stacks. Every lookup then resolves it.
     /// See [MaterialLibClient#deferIconBinding].
     void bindPlaceholder(IIconRegister register) {
         layersByIndex.clear();
+        topIndices.clear();
         overlayIndices.clear();
         overrideIndices.clear();
+        overrideLayers.clear();
         paletteIndices.clear();
         emptyIcon = register.registerIcon(EMPTY_ICON);
     }
@@ -167,13 +185,6 @@ final class ShapeIcons {
         int examples = Math.min(unbound.size(), 5);
         MaterialLib.LOG.warn("No {} icon resolved under {} for {}/{} materials (e.g. {})", isItem ? "item" : "block",
             shapeNameCandidates, unbound.size(), total, String.join(", ", unbound.subList(0, examples)));
-    }
-
-    private void warnUnbaked(List<String> unpaletted, int total) {
-        if (unpaletted == null) return;
-        int examples = Math.min(unpaletted.size(), 5);
-        MaterialLib.LOG.warn("No palette png resolved for {}/{} {} materials (e.g. {})", unpaletted.size(), total,
-            isItem ? "item" : "block", String.join(", ", unpaletted.subList(0, examples)));
     }
 
     /// The first layer's icon for a material index, or the empty placeholder if none resolved.
@@ -199,29 +210,56 @@ final class ShapeIcons {
         return overlayIndices.contains(index) && layer == layerCount(index) - 1;
     }
 
-    /// Whether the icon bound for a material index came from the resource-pack override location.
+    /// Whether `layer` of a material index's stack takes the base's tint: the base itself and the `_TOP` layer, unless
+    /// drawn from the override location ([#isOverrideLayer]).
+    boolean takesBaseTint(int index, int layer) {
+        if (isOverrideLayer(index, layer)) return false;
+        if (layer == 0) return true;
+        int top = layerCount(index) - (overlayIndices.contains(index) ? 2 : 1);
+        return topIndices.contains(index) && layer == top;
+    }
+
+    /// Whether a material index's stack is built on a resource-pack override base, taking every part from the override
+    /// location.
     boolean isOverride(int index) {
         return overrideIndices.contains(index);
     }
 
-    /// Whether the icon bound for a material index was baked through the material's [PaletteRef].
+    /// Whether `layer` of a material index's stack came from the resource-pack override location.
+    boolean isOverrideLayer(int index, int layer) {
+        if (isOverride(index)) return true;
+        BitSet layers = overrideLayers.get(index);
+        return layers != null && layers.get(layer);
+    }
+
+    /// Whether the icon bound for a material index was baked through the material's palette ([PaletteRef]).
     boolean isPaletteBaked(int index) {
         return paletteIndices.contains(index);
+    }
+
+    /// Whether the stack bound for a material index carries its own colors; see [ShapeItem#drawsUntinted].
+    boolean drawsUntinted(int index) {
+        return isOverride(index) || isPaletteBaked(index);
     }
 
     /// The ARGB tint `material`'s stack takes at `layer`; see [ShapeItem#getMaterialLayerColor].
     int layerColor(Material material, int layer) {
         int index = material.getIndex();
-        if (isOverride(index)) return 0xFFFFFFFF;
-        if (isPaletteBaked(index)) return 0xFFFFFFFF;
-        if (layer == 0) return MaterialTints.color(material, StandardProperties.TINT);
+        if (drawsUntinted(index) || isOverrideLayer(index, layer)) return 0xFFFFFFFF;
+        if (takesBaseTint(index, layer)) return MaterialTints.color(material, StandardProperties.TINT);
         if (isOverlayLayer(index, layer)) return 0xFFFFFFFF;
         return MaterialTints.layerColor(material, layer);
     }
 
-    /// The resource-pack override icon path for `material`'s art filed under `shapeName`.
+    /// The resource-pack override icon path for `material`'s art filed under `shapeName`, in the domain of the
+    /// material's mod.
     static String overridePath(Material material, String shapeName) {
-        return OVERRIDE_ROOT + material.getName() + "/" + shapeName;
+        return material.getModId() + ":" + OVERRIDE_DIR + material.getName() + "/" + shapeName;
+    }
+
+    /// Whether icon `path` lies in its domain's override directory.
+    static boolean isOverridePath(String path) {
+        return path.startsWith(OVERRIDE_DIR, path.indexOf(':') + 1);
     }
 
     /// The icon path of the highest-priority source that carries a name in `shapeNameCandidates` whose texture
@@ -236,78 +274,111 @@ final class ShapeIcons {
             String override = overridePath(material, shapeName);
             if (exists.test(override)) return override;
         }
-        if (perMaterialIconPath != null) {
-            String perMaterial = perMaterialIconPath.apply(material);
-            if (perMaterial != null && exists.test(perMaterial)) return perMaterial;
-        }
-        String path = resolveFromSets(
-            material.getProperty(StandardProperties.TEXTURE_SET),
-            material.getProperty(StandardProperties.FALLBACK_TEXTURE_SETS),
-            shapeNameCandidates,
-            exists);
-        if (path != null) return path;
-        for (MaterialDeclaration other : material.otherDeclarations()) {
-            path = resolveFromSets(
-                other.property(StandardProperties.TEXTURE_SET),
-                other.property(StandardProperties.FALLBACK_TEXTURE_SETS),
-                shapeNameCandidates,
-                exists);
-            if (path != null) return path;
+        for (String root : sourceRoots(material, shapeNameCandidates, perMaterialIconPath)) {
+            if (exists.test(root)) return root;
         }
         return null;
     }
 
-    /// The icon path from the first of `textureSet` then `fallbacks` carrying a candidate name whose texture file
-    /// exists, or null when none does.
-    private static String resolveFromSets(TextureSet textureSet, List<TextureSet> fallbacks,
-                                          List<String> shapeNameCandidates, Predicate<String> exists) {
-        String path = resolveSet(textureSet, shapeNameCandidates, exists);
-        if (path != null) return path;
-        if (fallbacks == null) return null;
-        for (TextureSet fallback : fallbacks) {
-            path = resolveSet(fallback, shapeNameCandidates, exists);
-            if (path != null) return path;
-        }
-        return null;
-    }
-
-    /// The icon path of the first candidate name whose texture file exists in `textureSet`, or null when
-    /// `textureSet` is null or carries none of them.
-    private static String resolveSet(TextureSet textureSet, List<String> shapeNameCandidates,
-                                     Predicate<String> exists) {
-        if (textureSet == null) return null;
+    /// The icon paths that the parts of a stack over a non-override base may sit at, in source order: each candidate
+    /// name's override location, then the [#sourceRoots].
+    private static List<String> partRoots(Material material, List<String> shapeNameCandidates, String perMaterial) {
+        List<String> roots = new ObjectArrayList<>();
         for (String shapeName : shapeNameCandidates) {
-            String path = textureSet.iconPath(shapeName);
-            if (exists.test(path)) return path;
+            roots.add(overridePath(material, shapeName));
         }
-        return null;
+        roots.addAll(sourceRoots(material, shapeNameCandidates, ignored -> perMaterial));
+        return roots;
     }
 
-    /// The art of the layer stack rooted at `path`, probing the numbered layers upward from 1 until one is absent
-    /// and then the overlay; see [TextureSet] for the files it is built from.
-    private StackPaths discoverStack(String path) {
-        List<String> layers = new ObjectArrayList<>();
-        for (int number = 1;; number++) {
-            String layerPath = path + LAYER_SUFFIX + number;
-            if (!checkResLoc(layerPath)) break;
-            layers.add(layerPath);
+    /// Whether any part of `stack` sits at `root`, which may be null.
+    private static boolean hasPartFrom(StackPaths stack, String root) {
+        if (root == null) return false;
+        return stack.base().equals(root) || stack.layers().contains(root + LAYER_SUFFIX + 1) ||
+            Objects.equals(stack.top(), root + TOP_SUFFIX) || Objects.equals(stack.overlay(), root + OVERLAY_SUFFIX);
+    }
+
+    /// The icon paths below the override that `material`'s art may sit at, in source order: `perMaterialIconPath`
+    /// when non-null, then each candidate name in [StandardProperties#TEXTURE_SET], in each
+    /// [StandardProperties#FALLBACK_TEXTURE_SETS] entry, and in the texture set and fallbacks of each other
+    /// declaration of the material.
+    private static List<String> sourceRoots(Material material, List<String> shapeNameCandidates,
+                                            Function<Material, String> perMaterialIconPath) {
+        List<String> roots = new ObjectArrayList<>();
+        String perMaterial = perMaterialIconPath != null ? perMaterialIconPath.apply(material) : null;
+        if (perMaterial != null) roots.add(perMaterial);
+        addSetRoots(roots, material.getProperty(StandardProperties.TEXTURE_SET),
+            material.getProperty(StandardProperties.FALLBACK_TEXTURE_SETS), shapeNameCandidates);
+        for (MaterialDeclaration other : material.otherDeclarations()) {
+            addSetRoots(roots, other.property(StandardProperties.TEXTURE_SET),
+                other.property(StandardProperties.FALLBACK_TEXTURE_SETS), shapeNameCandidates);
         }
-        String overlay = path + OVERLAY_SUFFIX;
-        return new StackPaths(path, layers, checkResLoc(overlay) ? overlay : null);
+        return roots;
+    }
+
+    private static void addSetRoots(List<String> roots, TextureSet textureSet, List<TextureSet> fallbacks,
+                                    List<String> shapeNameCandidates) {
+        addSetRoots(roots, textureSet, shapeNameCandidates);
+        if (fallbacks == null) return;
+        for (TextureSet fallback : fallbacks) {
+            addSetRoots(roots, fallback, shapeNameCandidates);
+        }
+    }
+
+    private static void addSetRoots(List<String> roots, TextureSet textureSet, List<String> shapeNameCandidates) {
+        if (textureSet == null) return;
+        for (String shapeName : shapeNameCandidates) {
+            roots.add(textureSet.iconPath(shapeName));
+        }
+    }
+
+    /// The stack over the resolved `base`. The numbered layers come as one group from the first of `roots` carrying
+    /// `_LAYER1`, probed upward from 1 until a number is absent. The top layer and the overlay each come from the
+    /// first of `roots` carrying them. See [TextureSet] for the files a stack is built from.
+    private StackPaths discoverStack(String base, List<String> roots) {
+        List<String> layers = new ObjectArrayList<>();
+        String layerRoot = firstRootWith(roots, LAYER_SUFFIX + 1);
+        if (layerRoot != null) {
+            for (int number = 1;; number++) {
+                String layerPath = layerRoot + LAYER_SUFFIX + number;
+                if (!checkResLoc(layerPath)) break;
+                layers.add(layerPath);
+            }
+        }
+        String topRoot = firstRootWith(roots, TOP_SUFFIX);
+        String overlayRoot = firstRootWith(roots, OVERLAY_SUFFIX);
+        return new StackPaths(base, layers, topRoot != null ? topRoot + TOP_SUFFIX : null,
+            overlayRoot != null ? overlayRoot + OVERLAY_SUFFIX : null);
+    }
+
+    private String firstRootWith(List<String> roots, String suffix) {
+        for (String root : roots) {
+            if (checkResLoc(root + suffix)) return root;
+        }
+        return null;
     }
 
     /// Registers `stack`'s art for a material index and returns its icons in draw order.
     private IIcon[] registerStack(IIconRegister register, int index, StackPaths stack) {
-        List<IIcon> layers = new ObjectArrayList<>();
-        layers.add(register.registerIcon(stack.base()));
-        for (String layerPath : stack.layers()) {
-            layers.add(register.registerIcon(layerPath));
+        List<String> paths = new ObjectArrayList<>();
+        paths.add(stack.base());
+        paths.addAll(stack.layers());
+        if (stack.top() != null) {
+            paths.add(stack.top());
+            topIndices.add(index);
         }
         if (stack.overlay() != null) {
-            layers.add(register.registerIcon(stack.overlay()));
+            paths.add(stack.overlay());
             overlayIndices.add(index);
         }
-        return layers.toArray(new IIcon[0]);
+        IIcon[] icons = new IIcon[paths.size()];
+        BitSet overrides = new BitSet();
+        for (int layer = 0; layer < icons.length; layer++) {
+            icons[layer] = register.registerIcon(paths.get(layer));
+            if (isOverridePath(paths.get(layer))) overrides.set(layer);
+        }
+        if (!overrides.isEmpty()) overrideLayers.put(index, overrides);
+        return icons;
     }
 
     private boolean checkResLoc(String path) {
@@ -316,7 +387,7 @@ final class ShapeIcons {
 
     /// Whether the texture file for icon `path` exists on the item atlas, or the block atlas when `isItem` is false.
     static boolean textureExists(String path, boolean isItem) {
-        if (path.startsWith(OVERRIDE_ROOT) && !OverrideTextures.mayExist(isItem)) return false;
+        if (isOverridePath(path) && !OverrideTextures.mayExist(path, isItem)) return false;
         if (isItem) return ResourceUtil.resourceExists(ResourceUtil.getCompleteItemTextureResourceLocation(path));
         else return ResourceUtil.resourceExists(ResourceUtil.getCompleteBlockTextureResourceLocation(path));
     }

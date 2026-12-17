@@ -1,6 +1,7 @@
 package com.ruling_0.materiallib.api;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
 
@@ -12,6 +13,7 @@ import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
 
 import com.ruling_0.materiallib.MaterialLib;
+import com.ruling_0.materiallib.api.ShapeOverride.NamedFluid;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -33,7 +35,7 @@ import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 /// [ShapeFluidInContainer]). Each fluid takes its display name from the shape's format and its color from the
 /// material's [StandardProperties#FLUID_TINT], or [StandardProperties#TINT] when unset, so tank and GUI renderers
 /// show the right name and tint without a custom fluid block. A fluid whose icon came from the resource-pack
-/// override location is untinted; see [ShapeItem#hasOverrideIcon].
+/// override location is untinted; see [TextureSet].
 public class ShapeFluid implements ServedShape {
 
     private static final List<String> NO_OREDICTS = List.of();
@@ -53,7 +55,7 @@ public class ShapeFluid implements ServedShape {
     private final Set<Material> overrideIcons = new ReferenceOpenHashSet<>();
 
     /// Creates a fluid shape. Identifiers must be non-empty and free of ':' and whitespace. The fluid's display name
-    /// comes from the shape's [StandardProperties#DISPLAY_NAME_FORMAT_KEY].
+    /// comes from the shape's [StandardProperties#LOCALIZATION_FORMAT_KEY].
     public ShapeFluid(String modid, String name) {
         this(modid, name, null, null);
     }
@@ -150,13 +152,38 @@ public class ShapeFluid implements ServedShape {
     }
 
     /// Registers one Forge fluid per served material, validating and reserving each material's fluid name against
-    /// `usedFluidNames`, shared across every fluid shape resolving this session.
-    void registerFluids(Set<String> usedFluidNames) {
+    /// `usedFluidNames`, shared across every fluid shape resolving this session. A material in `overridden` reserves
+    /// its override's fluid name and registers nothing; see [#bindOverride].
+    void registerFluids(Set<String> usedFluidNames, Map<Material, NamedFluid> overridden) {
         fluidsByIndex.clear();
         for (Material material : served.get()) {
+            NamedFluid override = overridden.get(material);
+            if (override != null) {
+                usedFluidNames.add(override.fluidName());
+                continue;
+            }
             String fluidName = FluidNaming.validate(fluidName(material), this, material, usedFluidNames);
             fluidsByIndex.put(material.getIndex(), registerOrReuse(fluidName, material));
+            noteShippedOverride(material, ShapeFluid::isShippedBlockTexture);
         }
+    }
+
+    /// Flags `material`'s fluid untinted when a mod jar ships its override texture, so the server reports the same
+    /// fill tint as the client before any icon binds. `exists` decides whether an icon path names a shipped file.
+    void noteShippedOverride(Material material, Predicate<String> exists) {
+        if (exists.test(ShapeIcons.overridePath(material, name))) overrideIcons.add(material);
+    }
+
+    private static boolean isShippedBlockTexture(String path) {
+        int colon = path.indexOf(':');
+        String resource = "assets/" + path.substring(0, colon) + "/textures/blocks/" + path.substring(colon + 1) +
+            ".png";
+        return ShapeFluid.class.getClassLoader().getResource(resource) != null;
+    }
+
+    /// Serves `material` with another mod's `fluid`, bound from a fluid override.
+    void bindOverride(Material material, Fluid fluid) {
+        fluidsByIndex.put(material.getIndex(), fluid);
     }
 
     /// Registers a newly created [MaterialFluid] under `fluidName` and configures it, or -- if that name is already
@@ -221,7 +248,7 @@ public class ShapeFluid implements ServedShape {
     /// atlas.
     String resolveIconPath(Material material, Predicate<String> exists) {
         String path = ShapeIcons.resolvePath(material, List.of(name), this::patherPath, exists);
-        if (path != null && path.startsWith(ShapeIcons.OVERRIDE_ROOT)) overrideIcons.add(material);
+        if (path != null && ShapeIcons.isOverridePath(path)) overrideIcons.add(material);
         else overrideIcons.remove(material);
         if (path != null) return path;
         if (warnedMissingIcon.add(material)) {
@@ -233,8 +260,7 @@ public class ShapeFluid implements ServedShape {
         return ShapeIcons.EMPTY_ICON;
     }
 
-    /// Whether `material`'s fluid icon resolved from the resource-pack override location; see
-    /// [ShapeItem#hasOverrideIcon].
+    /// Whether `material`'s fluid icon resolved from the resource-pack override location.
     boolean hasOverrideIcon(Material material) {
         return overrideIcons.contains(material);
     }

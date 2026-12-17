@@ -1,26 +1,23 @@
 package com.ruling_0.materiallib.api;
 
-import java.util.Map;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 
-import it.unimi.dsi.fastutil.objects.Reference2ObjectLinkedOpenHashMap;
+/// Builds and registers a simple item [Shape] backed by a [ShapeItem]. Obtained from [MaterialLibAPI#newItemShape] and
+/// finished with [#build]. Mods needing custom item behavior subclass [ShapeItem] instead and register through
+/// [MaterialLibAPI#registerItemShape].
+public final class ItemShapeBuilder extends ShapeBuilder<ItemShapeBuilder> {
 
-/// Builds and registers a simple item [Shape] backed by a [ShapeItem]. Obtained from
-/// [MaterialLibAPI#newItemShape] and finished with [#build], which must be called inside the owning mod's
-/// [MaterialRegistrationEvent] handler. Mods needing custom item behavior subclass [ShapeItem] instead and
-/// register through [MaterialLibAPI#registerItemShape].
-public final class ItemShapeBuilder {
-
-    private final String modid;
-    private final String name;
     private String[] oreDicts;
     private String iconName;
-    private final Map<Property<?>, Object> properties = new Reference2ObjectLinkedOpenHashMap<>();
-    private boolean built;
+    private final List<ShapeTooltipCallback> tooltipCallbacks = new ArrayList<>();
+    private int maxStackSize = 64;
+    private EmptyContainerHandle containerItem;
+    private String emptyIcon;
 
     ItemShapeBuilder(String modid, String name) {
-        this.modid = modid;
-        this.name = name;
+        super(modid, name, "Item shape");
     }
 
     /// Sets the oredict prefixes; the material name is appended to each (e.g. `gear` -> `gearIron`). Pass several
@@ -31,14 +28,6 @@ public final class ItemShapeBuilder {
         return this;
     }
 
-    /// Sets the shape's [StandardProperties#DISPLAY_NAME_FORMAT_KEY], the translation key of the format applied to the
-    /// material name. For example, a key translating to `%s Gear` gives `Iron Gear`. Without a translation, the
-    /// name is the material name followed by the capitalized shape name. A lang file may override individual
-    /// names; see [ShapeNaming].
-    public ItemShapeBuilder displayNameKey(String key) {
-        return property(StandardProperties.DISPLAY_NAME_FORMAT_KEY, key);
-    }
-
     /// Sets the name this shape's textures are filed under inside each texture set, defaulting to the shape name,
     /// so several shapes can share one art file (e.g. every wire gauge drawing `wire.png`). Under shape
     /// unification the owning declaration's icon name wins; see [ShapeUnification].
@@ -47,27 +36,43 @@ public final class ItemShapeBuilder {
         return this;
     }
 
-    /// Sets a property value on the shape. Values are read back through [Shape#getProperty] and may be altered
-    /// by another mod through [MaterialLibAPI#editShape].
-    public <T> ItemShapeBuilder property(Property<T> property, T value) {
-        ShapeProperties.requireSettable(property, value);
-        properties.put(property, value);
+    /// Adds a callback appending tooltip lines to this shape's stacks. Callbacks run after MaterialLib's own lines, in
+    /// attach order, and only for a stack whose damage maps to a live material. Defaults to none.
+    public ItemShapeBuilder tooltip(ShapeTooltipCallback callback) {
+        tooltipCallbacks.add(Objects.requireNonNull(callback, "callback must not be null"));
         return this;
     }
 
-    /// Registers the shape and returns the shape to generate; see [ShapeRegistry#register]. Fails if called
-    /// twice.
-    public Shape build() {
-        if (built) {
-            throw new IllegalStateException("Item shape " + Names.key(modid, name) + " was already built");
+    /// Sets the largest stack this shape's items form, from 1 to 64. Defaults to 64.
+    public ItemShapeBuilder maxStackSize(int size) {
+        if (size < 1 || size > 64) {
+            throw new IllegalArgumentException("maxStackSize must be between 1 and 64, was " + size);
         }
-        built = true;
-        String[] prefixes = oreDicts != null ? oreDicts : new String[] { name };
-        ShapeItem shape = new ShapeItem(modid, name, prefixes);
+        this.maxStackSize = size;
+        return this;
+    }
+
+    /// Sets the item left behind when a stack of this shape is used in crafting, and draws the untinted icon at
+    /// `emptyIcon` as the first render pass, under the material's layers. A path naming no existing texture file draws
+    /// a transparent placeholder. Defaults to no container item and no base pass.
+    public ItemShapeBuilder containerItem(EmptyContainerHandle container, String emptyIcon) {
+        this.containerItem = Objects.requireNonNull(container, "container must not be null");
+        this.emptyIcon = Objects.requireNonNull(emptyIcon, "emptyIcon must not be null");
+        return this;
+    }
+
+    @Override
+    ServedShape create() {
+        ShapeItem shape = new ShapeItem(modid, name, prefixesOrName(oreDicts));
         if (iconName != null) {
             shape.setIconName(iconName);
         }
-        shape.properties().setAll(shape, properties);
-        return ShapeRegistry.instance().register(shape);
+        tooltipCallbacks.forEach(shape::addTooltipCallback);
+        shape.setMaxStackSize(maxStackSize);
+        if (containerItem != null) {
+            shape.setContainerItem(containerItem);
+            shape.setBaseIcon(emptyIcon);
+        }
+        return shape;
     }
 }

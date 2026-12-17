@@ -12,6 +12,9 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.util.IIcon;
 import net.minecraft.world.World;
 
+import com.gtnewhorizon.gtnhlib.util.ResourceUtil;
+import com.ruling_0.materiallib.MaterialLib;
+
 import cpw.mods.fml.common.registry.GameRegistry;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -23,8 +26,9 @@ import cpw.mods.fml.relauncher.SideOnly;
 /// logic, NBT) subclasses this and registers the instance through [MaterialLibAPI#registerItemShape]. The base handles
 /// subtypes, textures from each material's [TextureSet], the [StandardProperties#TINT] and
 /// [StandardProperties#LAYER_TINTS] colors, display names, and oredict. Create and register the item inside the
-/// owning mod's [MaterialRegistrationEvent] handler. MaterialLib registers the chosen owner's item under its own
-/// domain; see [ShapeOwnerStore].
+/// owning mod's [MaterialRegistrationEvent] handler. A subclass registered through [MaterialLibAPI#registerItemShape]
+/// is registered with the game by its own mod, through [MaterialLibAPI#registerShapeWithGame]. The elected owner's
+/// item of every other shape is registered under MaterialLib's domain; see [ShapeOwnerStore].
 public class ShapeItem extends Item implements BackedShape {
 
     private final String modid;
@@ -37,10 +41,15 @@ public class ShapeItem extends Item implements BackedShape {
     private String iconNameOverride;
     private final List<ItemUseCallback> useCallbacks = new ArrayList<>();
     private final List<EntityItemCallback> entityItemCallbacks = new ArrayList<>();
+    private final List<ShapeTooltipCallback> tooltipCallbacks = new ArrayList<>();
+    private EmptyContainerHandle containerItem;
+    private String baseIconPath;
+    private IIcon baseIcon;
+    private boolean warnedMissingBaseIcon;
 
     /// Creates an item shape. `oreDicts` are the oredict prefixes, at least one, each with the material name
     /// appended (e.g. `gear` -> `gearIron`). Identifiers must be non-empty and free of ':' and whitespace. The
-    /// display name comes from the shape's [StandardProperties#DISPLAY_NAME_FORMAT_KEY].
+    /// display name comes from the shape's [StandardProperties#LOCALIZATION_FORMAT_KEY].
     public ShapeItem(String modid, String name, String... oreDicts) {
         this.modid = Names.validate("item shape modid", modid);
         this.name = Names.validate("item shape name", name);
@@ -103,6 +112,31 @@ public class ShapeItem extends Item implements BackedShape {
     public void addInformation(ItemStack stack, EntityPlayer player, List<String> lines, boolean advanced) {
         super.addInformation(stack, player, lines, advanced);
         ShapeText.appendTooltip(lines, modid, stack, advanced);
+        appendCallbackLines(stack, ShapeText.materialFor(stack), lines);
+    }
+
+    void addTooltipCallback(ShapeTooltipCallback callback) {
+        tooltipCallbacks.add(callback);
+    }
+
+    /// Runs the attached [ShapeTooltipCallback]s in attachment order. Runs none for a null `material`.
+    void appendCallbackLines(ItemStack stack, Material material, List<String> lines) {
+        if (material == null) return;
+        for (ShapeTooltipCallback callback : tooltipCallbacks) {
+            callback.addLines(stack, material, lines);
+        }
+    }
+
+    void setContainerItem(EmptyContainerHandle containerItem) { this.containerItem = containerItem; }
+
+    @Override
+    public boolean hasContainerItem(ItemStack stack) {
+        return containerItem != null;
+    }
+
+    @Override
+    public ItemStack getContainerItem(ItemStack stack) {
+        return containerItem != null ? containerItem.getStack(1) : null;
     }
 
     @Override
@@ -157,40 +191,51 @@ public class ShapeItem extends Item implements BackedShape {
 
     void setIconName(String iconName) { this.iconNameOverride = Names.validate("item shape icon name", iconName); }
 
-    @Override
-    @SideOnly(Side.CLIENT)
-    public void registerIcons(IIconRegister register) {
-        if (MaterialLibClient.deferIconBinding()) {
-            icons.bindPlaceholder(register);
-            return;
-        }
-        icons.bind(register, served.get(), iconName());
-    }
+    /// Draws the untinted icon at `path` as render pass 0, under the material's layers, which each draw one pass later.
+    void setBaseIcon(String path) { this.baseIconPath = path; }
 
     @Override
     @SideOnly(Side.CLIENT)
-    public boolean requiresMultipleRenderPasses() {
-        return true;
+    public void registerIcons(IIconRegister register) {
+        if (MaterialLibClient.deferIconBinding()) icons.bindPlaceholder(register);
+        else icons.bind(register, served.get(), iconName());
+        if (baseIconPath != null) baseIcon = registerBaseIcon(register);
+    }
+
+    @SideOnly(Side.CLIENT)
+    private IIcon registerBaseIcon(IIconRegister register) {
+        if (ResourceUtil.resourceExists(ResourceUtil.getCompleteItemTextureResourceLocation(baseIconPath))) {
+            return register.registerIcon(baseIconPath);
+        }
+        if (!warnedMissingBaseIcon) {
+            warnedMissingBaseIcon = true;
+            MaterialLib.LOG.warn(
+                "Item shape {} has no base icon at {} and renders the empty placeholder",
+                this,
+                baseIconPath);
+        }
+        return register.registerIcon(ShapeIcons.EMPTY_ICON);
     }
 
     @Override
     @SideOnly(Side.CLIENT)
     public int getRenderPasses(int meta) {
-        return icons.layerCount(meta);
+        return icons.layerCount(meta) + (baseIconPath != null ? 1 : 0);
     }
 
     @Override
     @SideOnly(Side.CLIENT)
     public IIcon getIconFromDamageForRenderPass(int damage, int renderPass) {
-        return icons.layer(damage, renderPass);
+        if (baseIconPath == null) return icons.layer(damage, renderPass);
+        return renderPass == 0 ? baseIcon : icons.layer(damage, renderPass - 1);
     }
 
-    /// The material's icon, for callers that ask for a single icon. Vanilla's implementation returns the
-    /// `itemIcon` field, which shape items never assign.
+    /// The base icon when one is set, otherwise the material's icon. Vanilla's implementation returns the `itemIcon`
+    /// field, which shape items never assign.
     @Override
     @SideOnly(Side.CLIENT)
     public IIcon getIconFromDamage(int damage) {
-        return icons.get(damage);
+        return baseIconPath != null ? baseIcon : icons.get(damage);
     }
 
     /// The first layer of `material`'s icon stack on this shape, or the transparent placeholder when none resolved.
@@ -215,36 +260,42 @@ public class ShapeItem extends Item implements BackedShape {
     }
 
     /// The ARGB tint `material`'s layer `layer` takes on this shape: [StandardProperties#TINT] for layer 0 and the
-    /// [StandardProperties#LAYER_TINTS] element for a later one. White for the trailing `_OVERLAY` layer, for a
-    /// layer the list codes no element for, for an override-bound stack, and for a palette-baked one (see
-    /// [#hasPaletteBakedIcon]). A caller compositing the icon itself applies this per layer.
+    /// `_TOP` layer, and the [StandardProperties#LAYER_TINTS] element for a numbered layer. White for the trailing
+    /// `_OVERLAY` layer, for a layer from the resource-pack override location, for a layer the list codes no element
+    /// for, and for every layer of a stack that [#drawsUntinted]. A caller compositing the icon itself applies this per
+    /// layer.
     @SideOnly(Side.CLIENT)
     public int getMaterialLayerColor(Material material, int layer) {
         return icons.layerColor(material, layer);
     }
 
-    /// Whether `material`'s icon was bound from the resource-pack override location (see [TextureSet]). Override art
-    /// carries its own colors, so MaterialLib draws it untinted. A caller compositing the icon itself skips its own
-    /// tint the same way.
+    /// Whether `material`'s layer `layer` takes the base's tint on this shape: layer 0 and the `_TOP` layer, unless
+    /// drawn from the resource-pack override location.
     @SideOnly(Side.CLIENT)
-    public boolean hasOverrideIcon(Material material) {
-        return icons.isOverride(material.getIndex());
+    boolean takesBaseTint(Material material, int layer) {
+        return icons.takesBaseTint(material.getIndex(), layer);
     }
 
-    /// Whether `material`'s icon was baked through its [PaletteRef], flattening the whole stack into one already
-    /// colored layer. A caller compositing the icon itself skips its own tint the same way it does for
-    /// [#hasOverrideIcon].
+    /// Whether `material`'s icon stack carries its own colors, so MaterialLib draws every layer untinted. This holds
+    /// for a stack over a resource-pack override base (see [TextureSet]) and for art baked through the material's
+    /// palette ([PaletteRef]). A caller compositing the icon itself skips its own tint the same way.
     @SideOnly(Side.CLIENT)
-    public boolean hasPaletteBakedIcon(Material material) {
-        return icons.isPaletteBaked(material.getIndex());
+    public boolean drawsUntinted(Material material) {
+        return icons.drawsUntinted(material.getIndex());
     }
 
-    /// The color of the stack's material at layer `renderPass`; see [#getMaterialLayerColor]. White for a damage
-    /// value carrying no live material.
+    /// The color of the stack's material at the layer drawn in `renderPass`; see [#getMaterialLayerColor]. White for
+    /// the base pass and for a damage value carrying no live material.
     @Override
     @SideOnly(Side.CLIENT)
     public int getColorFromItemStack(ItemStack stack, int renderPass) {
+        if (baseIconPath == null) return layerColor(stack, renderPass);
+        return renderPass == 0 ? 0xFFFFFFFF : layerColor(stack, renderPass - 1);
+    }
+
+    @SideOnly(Side.CLIENT)
+    private int layerColor(ItemStack stack, int layer) {
         Material material = ShapeText.materialFor(stack);
-        return material != null ? icons.layerColor(material, renderPass) : 0xFFFFFFFF;
+        return material != null ? icons.layerColor(material, layer) : 0xFFFFFFFF;
     }
 }

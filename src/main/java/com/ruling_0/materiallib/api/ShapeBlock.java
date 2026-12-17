@@ -5,10 +5,12 @@ import java.util.BitSet;
 import java.util.List;
 
 import net.minecraft.block.Block;
+import net.minecraft.client.particle.EffectRenderer;
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EnumCreatureType;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemBlock;
@@ -32,11 +34,13 @@ import cpw.mods.fml.relauncher.SideOnly;
 /// from each material's [TextureSet], the [StandardProperties#TINT] color, a creative-tab entry per material, and
 /// dropping the placed metadata. A per-material icon tried ahead of the texture set comes from [#iconPathFor] (a
 /// subclass override) or a [BlockShapeBuilder#iconPath] pather. Create and register the block inside the owning mod's
-/// [MaterialRegistrationEvent] handler. MaterialLib registers the chosen owner's block under its own domain; see
-/// [ShapeOwnerStore].
+/// [MaterialRegistrationEvent] handler. A subclass registered through [MaterialLibAPI#registerBlockShape] is registered
+/// with the game by its own mod, through [MaterialLibAPI#registerShapeWithGame]. Until then it has no item, so an
+/// override of [#bindServedMaterials] cannot build its stacks. The elected owner's block of every other shape is
+/// registered under MaterialLib's domain; see [ShapeOwnerStore].
 ///
-/// Variant blocks ([ShapeBlockVariants]) and the drop, hardness, resistance and harvest hooks are configured through
-/// [BlockShapeBuilder].
+/// Variant blocks ([ShapeBlockVariants]) and the drop, hardness, resistance, harvest, place, break, beacon, and spawn
+/// hooks are configured through [BlockShapeBuilder].
 ///
 /// [#registerBlockIcons] switches a block on the vanilla render type to [ShapeBlockRenderingHandler]'s when a served
 /// material binds more than one icon layer (see [TextureSet]) or glows (see [StandardProperties#EMISSIVE_LAYERS]),
@@ -63,7 +67,7 @@ public class ShapeBlock extends Block implements BackedShape {
 
     /// Creates a block shape backed by a [net.minecraft.block.material.Material#iron] block. `oreDicts` are the
     /// oredict prefixes, at least one. Identifiers must be non-empty and free of ':' and whitespace. The display
-    /// name comes from the shape's [StandardProperties#DISPLAY_NAME_FORMAT_KEY].
+    /// name comes from the shape's [StandardProperties#LOCALIZATION_FORMAT_KEY].
     public ShapeBlock(String modid, String name, String... oreDicts) {
         this(net.minecraft.block.material.Material.iron, modid, name, oreDicts);
     }
@@ -154,9 +158,16 @@ public class ShapeBlock extends Block implements BackedShape {
         return props;
     }
 
+    /// Throws [IllegalStateException] before this block is registered with the game.
     @Override
     public ItemStack getStack(Material material, int amount) {
-        return new ItemStack(this, amount, material.getIndex());
+        Item item = Item.getItemFromBlock(this);
+        if (item == null) {
+            throw new IllegalStateException(
+                "Cannot build a stack of " + Names.key(modid, name) +
+                    " before its block is registered with the game. An owned shape's mod registers it through MaterialLibAPI.registerShapeWithGame in preInit.");
+        }
+        return new ItemStack(item, amount, material.getIndex());
     }
 
     @Override
@@ -254,6 +265,17 @@ public class ShapeBlock extends Block implements BackedShape {
     @Override
     public int getRenderType() { return renderType; }
 
+    @Override
+    @SideOnly(Side.CLIENT)
+    public int getRenderBlockPass() { return rendersComposite() ? 1 : 0; }
+
+    /// A composite renders in both world passes. See [ShapeBlockRenderingHandler] for the layers each pass draws.
+    @Override
+    @SideOnly(Side.CLIENT)
+    public boolean canRenderInPass(int pass) {
+        return pass == 0 || pass == 1 && rendersComposite();
+    }
+
     /// This variant's base texture icon, or null when it declares none.
     @SideOnly(Side.CLIENT)
     IIcon baseIcon() {
@@ -294,6 +316,17 @@ public class ShapeBlock extends Block implements BackedShape {
         return icons.get(meta);
     }
 
+    @Override
+    @SideOnly(Side.CLIENT)
+    public boolean addDestroyEffects(World world, int x, int y, int z, int meta, EffectRenderer effectRenderer) {
+        // Manually fire destroy effects since EndlessIDs caps normal effect meta at 8 bits
+        if (world.getBlock(x, y, z) != this) return false;
+        final int worldMeta = world.getBlockMetadata(x, y, z);
+        if (worldMeta == meta) return false;
+        effectRenderer.addBlockDestroyEffects(x, y, z, this, worldMeta);
+        return true;
+    }
+
     /// The first layer of `material`'s icon stack on this shape, or the transparent placeholder when none resolved.
     /// Valid only after the block atlas has stitched; the caching contract of [ShapeItem#getMaterialIcon] applies.
     @SideOnly(Side.CLIENT)
@@ -315,22 +348,16 @@ public class ShapeBlock extends Block implements BackedShape {
     }
 
     /// The ARGB tint `material`'s layer `layer` takes on this shape; see [ShapeItem#getMaterialLayerColor]. Layer 0
-    /// reports the material's [StandardProperties#TINT], not [StandardProperties#BLOCK_TINT].
+    /// and the `_TOP` layer report the material's [StandardProperties#TINT], not [StandardProperties#BLOCK_TINT].
     @SideOnly(Side.CLIENT)
     public int getMaterialLayerColor(Material material, int layer) {
         return icons.layerColor(material, layer);
     }
 
-    /// Whether `material`'s icon bound from the resource-pack override location; see [ShapeItem#hasOverrideIcon].
+    /// Whether `material`'s icon stack carries its own colors; see [ShapeItem#drawsUntinted].
     @SideOnly(Side.CLIENT)
-    public boolean hasOverrideIcon(Material material) {
-        return icons.isOverride(material.getIndex());
-    }
-
-    /// Whether `material`'s icon was baked through its [PaletteRef]; see [ShapeItem#hasPaletteBakedIcon].
-    @SideOnly(Side.CLIENT)
-    public boolean hasPaletteBakedIcon(Material material) {
-        return icons.isPaletteBaked(material.getIndex());
+    public boolean drawsUntinted(Material material) {
+        return icons.drawsUntinted(material.getIndex());
     }
 
     @Override
@@ -354,19 +381,17 @@ public class ShapeBlock extends Block implements BackedShape {
     /// Whether [ShapeBlockRenderingHandler] draws this block and supplies each layer's color itself.
     @SideOnly(Side.CLIENT)
     private boolean rendersComposite() {
-        return baseTexture != null || renderType != 0;
+        return renderType == ShapeBlockRenderingHandler.RENDER_ID;
     }
 
     /// The RGB tint of the material at the given metadata, or white when the metadata maps to no live material:
     /// [StandardProperties#BLOCK_OVERLAY_TINT] for a [#hasBaseTexture] composite's overlay layer,
     /// [StandardProperties#BLOCK_TINT] for a plain block, [StandardProperties#TINT] when the specific property is
-    /// unset. An icon bound from the resource-pack override location is white as well, as is a palette-baked one;
-    /// see [#hasOverrideIcon] and [#hasPaletteBakedIcon]. Block render colors carry no alpha, so the resolved ARGB
-    /// value is masked to its low 24 bits.
+    /// unset. A stack that [#drawsUntinted] is white as well. Block render colors carry no alpha, so the resolved
+    /// ARGB value is masked to its low 24 bits.
     @SideOnly(Side.CLIENT)
     int tintFor(int meta) {
-        if (icons.isOverride(meta)) return 0xFFFFFF;
-        if (icons.isPaletteBaked(meta)) return 0xFFFFFF;
+        if (icons.drawsUntinted(meta)) return 0xFFFFFF;
         Material material = MaterialRegistry.instance().getMaterialByIndex(meta);
         if (material == null) return 0xFFFFFF;
         Property<Integer> specific = baseTexture != null ? StandardProperties.BLOCK_OVERLAY_TINT :
@@ -375,11 +400,12 @@ public class ShapeBlock extends Block implements BackedShape {
         return MaterialTints.color(material, tint) & 0xFFFFFF;
     }
 
-    /// The RGB tint of a material icon layer above the first at the given metadata, or white when the metadata maps
-    /// to no live material; see [ShapeItem#getMaterialLayerColor] for the layer colors. Masked to 24 bits like
-    /// [#tintFor].
+    /// The RGB tint of a material icon layer at the given metadata, or white when the metadata maps to no live
+    /// material. The base and `_TOP` layers take [#tintFor] unless drawn from the resource-pack override location.
+    /// Other layers take the colors of [ShapeItem#getMaterialLayerColor], masked to 24 bits like [#tintFor].
     @SideOnly(Side.CLIENT)
     int layerTint(int meta, int layer) {
+        if (icons.takesBaseTint(meta, layer)) return tintFor(meta);
         Material material = MaterialRegistry.instance().getMaterialByIndex(meta);
         if (material == null) return 0xFFFFFF;
         return icons.layerColor(material, layer) & 0xFFFFFF;
@@ -430,6 +456,28 @@ public class ShapeBlock extends Block implements BackedShape {
     @Override
     public boolean canSilkHarvest(World world, EntityPlayer player, int x, int y, int z, int metadata) {
         return behavior.drops() == null && super.canSilkHarvest(world, player, x, y, z, metadata);
+    }
+
+    @Override
+    public void onBlockAdded(World world, int x, int y, int z) {
+        super.onBlockAdded(world, x, y, z);
+        if (behavior.onPlace() != null) behavior.onPlace().run(world, x, y, z);
+    }
+
+    @Override
+    public void breakBlock(World world, int x, int y, int z, Block block, int meta) {
+        if (behavior.onBreak() != null) behavior.onBreak().run(world, x, y, z);
+        super.breakBlock(world, x, y, z, block, meta);
+    }
+
+    @Override
+    public boolean isBeaconBase(IBlockAccess world, int x, int y, int z, int beaconX, int beaconY, int beaconZ) {
+        return behavior.beaconBase();
+    }
+
+    @Override
+    public boolean canCreatureSpawn(EnumCreatureType type, IBlockAccess world, int x, int y, int z) {
+        return behavior.creatureSpawns() && super.canCreatureSpawn(type, world, x, y, z);
     }
 
     private static Material materialAt(World world, int x, int y, int z) {

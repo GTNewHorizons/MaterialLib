@@ -62,6 +62,28 @@ class MaterialUnificationTest {
     }
 
     @Test
+    void aLowPrioDeclarationLosesToAnyOtherDeclaration() {
+        registry.setPersistedOwners(Map.of("testiron", "amod"));
+        registry.newMaterial("amod", "testiron", ownerTexture).withLowPrio().build();
+        registry.newMaterial("bmod", "testiron", otherTexture).build();
+        registry.newMaterial("cmod", "testiron", otherTexture).withLowPrio().build();
+        registry.resolve();
+
+        assertEquals("bmod", registry.getMaterial("amod", "testiron").getModId());
+        assertEquals("bmod", registry.getAssignedOwners().get("testiron"));
+    }
+
+    @Test
+    void aNameWithOnlyLowPrioDeclarationsElectsAsUsual() {
+        registry.setPersistedOwners(Map.of("testiron", "bmod"));
+        registry.newMaterial("amod", "testiron", ownerTexture).withLowPrio().build();
+        registry.newMaterial("bmod", "testiron", otherTexture).withLowPrio().build();
+        registry.resolve();
+
+        assertEquals("bmod", registry.getMaterial("amod", "testiron").getModId());
+    }
+
+    @Test
     void aPersistedNameWithNoCandidateKeepsItsOwner() {
         registry.setPersistedOwners(Map.of("ghost", "cmod"));
         registry.newMaterial("amod", "testiron", ownerTexture).build();

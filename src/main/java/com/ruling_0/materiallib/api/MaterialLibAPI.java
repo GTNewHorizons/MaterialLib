@@ -15,7 +15,8 @@ import net.minecraftforge.fluids.FluidStack;
 /// families through [#newMaterial] and [#newFamily], altering ones belonging to other mods through
 /// [#editMaterial], [#editFamily] and [#editShape], and registering shape consumers through
 /// [#registerShapeConsumer] and [#registerPostInitShapeConsumer]. The registries then resolve, still within
-/// MaterialLib's preInit, so mods depending on materiallib read the contents from their own preInit onwards.
+/// MaterialLib's preInit, so mods depending on materiallib read the contents from their own preInit onwards. The one
+/// exception is [#registerShapeWithGame], which a mod calls from its own preInit for each of its owned shapes.
 /// Every lookup apart from [#getMaterial] and [#getFamily] throws before the registries resolve. Consumers run
 /// during MaterialLib's init and postInit; see [ShapeConsumer].
 public final class MaterialLibAPI {
@@ -34,53 +35,65 @@ public final class MaterialLibAPI {
         return MaterialRegistry.instance().newFamily(modid, name);
     }
 
-    /// Starts building a simple item shape owned by `modid`. Finish with [ItemShapeBuilder#build]. For custom
+    /// Starts building a simple item shape declared by `modid`. Finish with [ItemShapeBuilder#build]. For custom
     /// item behavior, subclass [ShapeItem] and use [#registerItemShape].
     public static ItemShapeBuilder newItemShape(String modid, String name) {
         return new ItemShapeBuilder(modid, name);
     }
 
-    /// Registers a [ShapeItem] subclass and returns the shape to generate (see [ShapeRegistry#register]).
+    /// Registers a [ShapeItem] subclass owned by its mod and returns the shape to generate. The mod registers the
+    /// shape with the game through [#registerShapeWithGame] in its preInit.
     public static Shape registerItemShape(ShapeItem item) {
-        return ShapeRegistry.instance().register(item);
+        return ShapeRegistry.instance().registerOwned(item);
     }
 
-    /// Starts building a simple block shape owned by `modid`. Finish with [BlockShapeBuilder#build]. For custom
+    /// Starts building a simple block shape declared by `modid`. Finish with [BlockShapeBuilder#build]. For custom
     /// block behavior, subclass [ShapeBlock] and use [#registerBlockShape]. Block shapes rely on the EndlessIDs
     /// dependency, which widens block metadata once more than sixteen materials are registered.
     public static BlockShapeBuilder newBlockShape(String modid, String name) {
         return new BlockShapeBuilder(modid, name);
     }
 
-    /// Registers a [ShapeBlock] subclass and returns the shape to generate (see [ShapeRegistry#register]).
+    /// Registers a [ShapeBlock] subclass owned by its mod and returns the shape to generate. The mod registers the
+    /// shape with the game through [#registerShapeWithGame] in its preInit.
     public static Shape registerBlockShape(ShapeBlock block) {
-        return ShapeRegistry.instance().register(block);
+        return ShapeRegistry.instance().registerOwned(block);
     }
 
-    /// Starts building a simple fluid shape owned by `modid`. Finish with [FluidShapeBuilder#build]. For custom
+    /// Starts building a simple fluid shape declared by `modid`. Finish with [FluidShapeBuilder#build]. For custom
     /// fluid behavior, subclass [ShapeFluid] and use [#registerFluidShape].
     public static FluidShapeBuilder newFluidShape(String modid, String name) {
         return new FluidShapeBuilder(modid, name);
     }
 
-    /// Registers a [ShapeFluid] subclass and returns the shape to generate (see [ShapeRegistry#register]).
+    /// Registers a [ShapeFluid] subclass owned by its mod and returns the shape to generate.
     public static Shape registerFluidShape(ShapeFluid fluid) {
-        return ShapeRegistry.instance().register(fluid);
+        return ShapeRegistry.instance().registerOwned(fluid);
     }
 
-    /// Starts building a simple fluid-in-container shape owned by `modid`, e.g. a filled bucket or cell. Finish
+    /// Starts building a simple fluid-in-container shape declared by `modid`, e.g. a filled bucket or cell. Finish
     /// with [FluidInContainerShapeBuilder#build]. For custom behavior, subclass [ShapeFluidInContainer] and use
     /// [#registerFluidInContainerShape].
     public static FluidInContainerShapeBuilder newFluidInContainerShape(String modid, String name) {
         return new FluidInContainerShapeBuilder(modid, name);
     }
 
-    /// Registers a [ShapeFluidInContainer] subclass and returns the shape to generate (see [ShapeRegistry#register]).
+    /// Registers a [ShapeFluidInContainer] subclass owned by its mod and returns the shape to generate. The mod
+    /// registers the shape with the game through [#registerShapeWithGame] in its preInit.
     public static Shape registerFluidInContainerShape(ShapeFluidInContainer container) {
-        return ShapeRegistry.instance().register(container);
+        return ShapeRegistry.instance().registerOwned(container);
     }
 
-    /// Registers a standalone empty container item owned by `modid`, e.g. the empty cell a filled cell drains to.
+    /// Registers an owned item or block shape with the game, along with its oredict entries and, for a
+    /// fluid-in-container shape, its container mappings. Call it from the owning mod's preInit, once for each shape
+    /// that mod registered through [#registerItemShape], [#registerBlockShape], or [#registerFluidInContainerShape].
+    /// Throws [IllegalStateException] for a shape that is not owned or is already registered, when called from a
+    /// mod other than the shape's, or when passed a [ShapeFluid].
+    public static void registerShapeWithGame(Shape shape) {
+        ShapeRegistry.instance().registerShapeWithGame(shape);
+    }
+
+    /// Registers a standalone empty container item declared by `modid`, e.g. the empty cell a filled cell drains to.
     /// The item carries no material; the name backs exactly one item, registered with FML under MaterialLib's
     /// domain (`materiallib:<name>`) when shapes resolve. Mods registering the same name unify onto the
     /// alphabetically first modid, which supplies the item's lang key (`item.<ownerModid>.<name>.name`).
@@ -171,14 +184,20 @@ public final class MaterialLibAPI {
         return MaterialTints.color(material, StandardProperties.TINT);
     }
 
-    /// The Forge fluid MaterialLib registered for `material` in `shape`, or null when the material does not
-    /// generate that fluid shape. `shape` must still be a fluid shape.
+    /// The localized display name of `material` in `shape`, as shown on its stack or fluid.
+    public static String getLocalizedName(Material material, Shape shape) {
+        return ShapeText.displayName(shape, material);
+    }
+
+    /// The Forge fluid serving `material` in `shape`, or null when the material does not generate that fluid shape.
+    /// `shape` must still be a fluid shape. For a pair served by a fluid override, returns the other mod's fluid and
+    /// throws [IllegalStateException] before that fluid is registered.
     public static Fluid getFluid(Material material, Shape shape) {
         return ShapeRegistry.instance().getFluid(material, shape);
     }
 
-    /// The fluid stack of `material` in `shape`, with the given volume in millibuckets. The shape must be a fluid
-    /// shape that the material generates.
+    /// The fluid stack of `material` in `shape`, with the given volume in millibuckets. The shape must be a fluid shape
+    /// that the material generates. A fluid override applies as for [#getFluid].
     public static FluidStack getFluidStack(Material material, Shape shape, int amount) {
         return ShapeRegistry.instance().getFluidStack(material, shape, amount);
     }

@@ -3,6 +3,7 @@ package com.ruling_0.materiallib.api;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -69,6 +70,19 @@ class ShapeUnificationTest {
 
         assertSame(amod, unification.canonical(amod));
         assertEquals("amod", owners.get("gear"));
+    }
+
+    @Test
+    void aLowPrioCandidateLosesToAnyOtherCandidate() {
+        TestShape amod = new TestShape("amod", "gear");
+        TestShape bmod = new TestShape("bmod", "gear");
+        unification.registerLowPrio(amod);
+        unification.register(bmod);
+
+        Map<String, String> owners = unification.resolve(Map.of("gear", "amod"));
+
+        assertSame(bmod, unification.canonical(amod));
+        assertEquals("bmod", owners.get("gear"));
     }
 
     @Test
@@ -145,6 +159,27 @@ class ShapeUnificationTest {
         unification.register(bmod);
 
         assertThrows(IllegalStateException.class, () -> unification.resolve(noOwners()));
+    }
+
+    @Test
+    void anOwnedShapeOwnsItsNameOverAPersistedOwner() {
+        TestShape gear = new TestShape("bmod", "gear");
+        unification.register(gear, true);
+
+        Map<String, String> owners = unification.resolve(Map.of("gear", "amod"));
+
+        assertSame(gear, unification.canonical(gear));
+        assertEquals("bmod", owners.get("gear"));
+        assertTrue(unification.isOwned(gear));
+    }
+
+    @Test
+    void anOwnedNameWithAnyOtherCandidateFailsResolve() {
+        unification.register(new TestShape("bmod", "gear"), true);
+        unification.register(new TestShape("amod", "gear"));
+
+        IllegalStateException e = assertThrows(IllegalStateException.class, () -> unification.resolve(noOwners()));
+        assertTrue(e.getMessage().contains("amod") && e.getMessage().contains("bmod"));
     }
 
     @Test

@@ -28,16 +28,18 @@ import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 ///
 /// Two mods may declare a material with the same name without coordinating. Every [MaterialBuilder#build] of one name
 /// returns the same material. At resolve, the declarations unify into that material, carrying the union of their
-/// shapes, families, tooltip lines, and properties and keeping the owner's value for a property both declare. The owner
-/// is the mod recorded in the persisted owner store when it declares the name this session, else the
-/// alphabetically-first declaring modid. It supplies the modid, key, texture set, and lang key. [#getModId], [#getKey]
-/// and [#getLocalizedName] are only available once the registry has elected it.
+/// shapes, families, tooltip lines, and properties and keeping the owner's value for a property both declare. A
+/// declaration marked [MaterialBuilder#withLowPrio] owns the name only when every declaration of the name is marked.
+/// The owner is then the mod recorded in the persisted owner store when it declares the name this session, else the
+/// alphabetically-first declaring modid. It supplies the modid, key, texture set, and lang key. [#getModId], [#getKey],
+/// [#getLocalizationKey], and [#getLocalizedName] are only available once the registry has elected it.
 ///
 /// A shape override ([MaterialBuilder#addShapeOverride(Shape, net.minecraft.item.Item)]) serves one shape of the
-/// material with a foreign item instead of one MaterialLib mints. A [MaterialEdit] override wins over every
-/// declaration. Otherwise the owner's override applies. A non-owning declaration's override applies only to a shape
-/// that declaration generates and the owner's declaration does not. Among several, the alphabetically-first modid
-/// wins. An override for a shape the unified material does not generate is ignored.
+/// material with a foreign item instead of one MaterialLib mints. A fluid override ([MaterialBuilder#addFluidOverride])
+/// serves a fluid shape with another mod's fluid. A [MaterialEdit] override wins over every declaration. Otherwise the
+/// owner's override applies. A non-owning declaration's override applies only to a shape that declaration generates and
+/// the owner's declaration does not. Among several, the alphabetically-first modid wins. An override for a shape the
+/// unified material does not generate is ignored.
 public final class Material {
 
     private static final Comparator<Family> FAMILY_KEY_ORDER = Comparator.comparing(Family::getKey);
@@ -78,12 +80,15 @@ public final class Material {
     /// capital letter.
     public String getName() { return name; }
 
-    /// The translation of the material's [StandardProperties#DISPLAY_NAME_KEY] (by default
-    /// `material.<modid>.<name>`), or the registry name when that key has no translation.
+    /// The translation of [#getLocalizationKey], or the registry name when that key has no translation.
     public String getLocalizedName() {
-        String key = ShapeNaming.materialNameKey(this);
+        String key = getLocalizationKey();
         return StatCollector.canTranslate(key) ? StatCollector.translateToLocal(key) : name;
     }
+
+    /// The translation key of the material, from [StandardProperties#LOCALIZATION_KEY]. Returns
+    /// `material.<modid>.<name>` if the property is null.
+    public String getLocalizationKey() { return ShapeNaming.materialLocalizationKey(this); }
 
     /// The registry key, `modid:name`, with the owner's modid.
     public String getKey() {

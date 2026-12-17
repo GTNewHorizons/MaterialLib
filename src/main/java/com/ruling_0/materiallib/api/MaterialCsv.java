@@ -10,8 +10,8 @@ import java.util.function.Function;
 ///
 /// One row per assigned index in ascending order -- the data needed when debugging id issues. Columns are the index,
 /// the bare material name, the owning modid, the generated shapes and family memberships as ';'-joined keys, and the
-/// shape overrides as ';'-joined `shape=item` pairs. Fields containing a comma, quote, or line break are quoted with
-/// doubled inner quotes (RFC 4180); rows end with '\n'.
+/// shape and fluid overrides as ';'-joined `shape=override` pairs. Fields containing a comma, quote, or line break are
+/// quoted with doubled inner quotes (RFC 4180); rows end with '\n'.
 final class MaterialCsv {
 
     private MaterialCsv() {}

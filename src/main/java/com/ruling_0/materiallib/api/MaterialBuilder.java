@@ -11,6 +11,9 @@ import net.minecraft.block.Block;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 
+import com.ruling_0.materiallib.api.ShapeOverride.ItemOverride;
+import com.ruling_0.materiallib.api.ShapeOverride.NamedFluid;
+
 import it.unimi.dsi.fastutil.objects.Reference2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ReferenceLinkedOpenHashSet;
 
@@ -28,6 +31,7 @@ public final class MaterialBuilder {
     private final List<String[]> familyKeys = new ArrayList<>();
     private final List<String> tooltipLines = new ArrayList<>(2);
     private final Map<Shape, ShapeOverride> shapeOverrides = new Reference2ObjectLinkedOpenHashMap<>();
+    private boolean lowPrio;
     private boolean built;
 
     MaterialBuilder(MaterialRegistry registry, String modid, String name, TextureSet textureSet) {
@@ -58,10 +62,15 @@ public final class MaterialBuilder {
         return setProperty(StandardProperties.FLUID_TINT, fluidTint);
     }
 
-    /// Sets [StandardProperties#PALETTE], baking the material's shape art through column `column` of the palette
-    /// png `assets/<modid>/textures/palettes/<name>.png` in place of the tint path; see [PaletteRef].
-    public MaterialBuilder usePalette(String modid, String name, int column) {
-        return setProperty(StandardProperties.PALETTE, new PaletteRef(modid, name, column));
+    /// Sets [StandardProperties#FALLBACK_TEXTURE_SETS], the texture sets tried in order when a shape's texture is
+    /// missing from the material's own set.
+    public MaterialBuilder setFallbackTextureSets(TextureSet... sets) {
+        return setProperty(StandardProperties.FALLBACK_TEXTURE_SETS, List.of(sets));
+    }
+
+    /// Sets [StandardProperties#LOCALIZATION_KEY], the translation key of the material's display name.
+    public MaterialBuilder setLocalizationKey(String key) {
+        return setProperty(StandardProperties.LOCALIZATION_KEY, key);
     }
 
     /// Sets a property value. Rejects [StandardProperties#TEXTURE_SET].
@@ -117,7 +126,7 @@ public final class MaterialBuilder {
     /// [#addShapeOverride(Shape, Item)] with an explicit item metadata.
     public MaterialBuilder addShapeOverride(Shape shape, Item item, int meta) {
         Objects.requireNonNull(item, "item must not be null");
-        return addShapeOverride(shape, new ShapeOverride.Eager(new ItemStack(item, 1, meta)));
+        return addShapeOverride(shape, new ItemOverride.Eager(new ItemStack(item, 1, meta)));
     }
 
     /// [#addShapeOverride(Shape, Item)] for a block's item form, at metadata 0.
@@ -128,7 +137,7 @@ public final class MaterialBuilder {
     /// [#addShapeOverride(Shape, Item)] for a block's item form with an explicit metadata.
     public MaterialBuilder addShapeOverride(Shape shape, Block block, int meta) {
         Objects.requireNonNull(block, "block must not be null");
-        return addShapeOverride(shape, new ShapeOverride.Eager(new ItemStack(block, 1, meta)));
+        return addShapeOverride(shape, new ItemOverride.Eager(new ItemStack(block, 1, meta)));
     }
 
     /// [#addShapeOverride(Shape, Item)] for another mod's item or block, named by registry name. The override is
@@ -138,7 +147,19 @@ public final class MaterialBuilder {
     public MaterialBuilder addShapeOverride(Shape shape, String itemModid, String itemName, int meta) {
         Names.validate("override item modid", itemModid);
         Objects.requireNonNull(itemName, "itemName must not be null");
-        return addShapeOverride(shape, new ShapeOverride.Named(itemModid, itemName, meta));
+        return addShapeOverride(shape, new ItemOverride.Named(itemModid, itemName, meta));
+    }
+
+    /// Serves this material's `fluidShape` with another mod's fluid registered under `fluidName`, instead of a fluid
+    /// MaterialLib registers. MaterialLib leaves the name free for that mod and binds the fluid at the pair's first
+    /// lookup after that mod registers it, or at MaterialLib's init, whichever comes first. A lookup made before that
+    /// mod registers the fluid throws [IllegalStateException], and so does MaterialLib's init when no fluid is
+    /// registered under `fluidName`. The override is ignored when `fluidModid` is not loaded. [Material] documents
+    /// which override survives when several mods declare the material.
+    public MaterialBuilder addFluidOverride(Shape fluidShape, String fluidModid, String fluidName) {
+        Names.validate("override fluid modid", fluidModid);
+        if (fluidName == null || fluidName.isEmpty()) throw new IllegalArgumentException("fluidName must not be empty");
+        return addShapeOverride(fluidShape, new NamedFluid(fluidModid, fluidName));
     }
 
     private MaterialBuilder addShapeOverride(Shape shape, ShapeOverride override) {
@@ -168,6 +189,13 @@ public final class MaterialBuilder {
         return this;
     }
 
+    /// Marks this declaration as low priority. It loses its name's owner election to any declaration not marked low
+    /// priority; see [Material].
+    public MaterialBuilder withLowPrio() {
+        lowPrio = true;
+        return this;
+    }
+
     /// Registers this declaration and returns the material every mod building this name receives. Fails if this modid
     /// already declared the name or the registry has already resolved.
     public Material build() {
@@ -176,7 +204,7 @@ public final class MaterialBuilder {
         }
         properties.put(StandardProperties.TEXTURE_SET, textureSet);
         MaterialDeclaration declaration = new MaterialDeclaration(modid, properties, shapes, removedShapes, familyKeys,
-            tooltipLines, shapeOverrides);
+            tooltipLines, shapeOverrides, lowPrio);
         Material material = registry.declare(name, declaration);
         for (String[] familyKey : familyKeys) {
             registry.enqueueAddToFamily(modid, name, familyKey[0], familyKey[1]);

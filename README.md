@@ -27,7 +27,7 @@ registration methods for the primitives, while
 renderer registration. For most simple Shapes, the builders
 should suffice; however, more complex Shapes can extend
 `ShapeItem`/`ShapeBlock`/`ShapeFluid`/`ShapeFluidInContainer` to
-add custom behavior and register them through the API.
+add custom behavior as owned Shapes.
 
 Registrations are handled through a `MaterialRegistrationEvent`
 handler. Subscribe the handler during `FMLConstructionEvent` and
@@ -47,7 +47,9 @@ Where two mods register conflicting Materials/Shapes (by name),
 MaterialLib handles the conflict by first choosing the canonical
 one, which is by alphabetical mod ID, ascending. Once a
 canonical mod is chosen for an instance, it is persistent as
-long as that mod is used in that instance. MaterialLib unifies
+long as that mod is used in that instance. Registrations
+built with `withLowPrio()` lose to any registration without
+it, including a persisted canonical one. MaterialLib unifies
 non-canonical declarations onto the canonical. For Materials,
 any non-conflicting Properties, Shape generation, Families, and
 tooltips are merged in. For Shapes, just any non-conflicting
@@ -72,58 +74,72 @@ the conflict resolution.
 > Properties intended for other mods to read/use should be
 > declared in a publicly accessible way.
 
+Owned Shapes, registered through a `registerXShape` method
+such as `registerItemShape`, never take part in the conflict
+resolution. An owned Shape's name must be unique, or MaterialLib
+will throw an error on launch. The owning mod registers each of
+its owned item and block Shapes with the game, under its own
+domain (`modid:name`), by calling `registerShapeWithGame` from
+its own `preInit`. MaterialLib's `init` throws an error for any
+owned Shape left unregistered.
+
 > [!CAUTION]
 >
-> One should never rely on their Materials or Shapes taking
-> priority over other mods'. It is far better to handle crossmod
-> behavior explicitly, through the edits or changing behavior
-> after checking if the other mod is loaded.
+> One should never rely on their Materials or non-owned Shapes
+> taking priority over other mods'. It is far better to handle
+> crossmod behavior explicitly, through the edits or changing
+> behavior after checking if the other mod is loaded.
 
 ## Textures
 There are two supported texture systems. Both rely on
 `TextureSet`s. A `TextureSet` defines the textures for Shapes,
-with a base, layers that are recolored above it, and a final
-untinted overlay texture.
+with a base, layers that are recolored above it, a top layer
+recolored like the base, and a final untinted overlay texture.
 - **Tinting:** Materials all carry a `TINT` Property, which
-tints the base layer of their Shapes. Layers are tinted by a
-`LAYER_TINTS` property. Layers without a matching tint are
-untinted.
-- **Palettes:** Each Material, through `usePalette` in its
-builder, can be given a modid, name of a palette, and an index
-for its column in it. Then, rather than tint, the Shape textures
-will be colored using the palette. Each shade in the Shape
-texture, by descending value (of HSV, brightness), is replaced
-with the corresponding entry in the palette column. If there are
-more shades in the original art than entries in the palette
-column, the last entry is repeated as necessary. Layers share
-the same palette column.
+tints the base and top layers of their Shapes. Layers are
+tinted by a `LAYER_TINTS` property. Layers without a matching
+tint are untinted.
+- **Palettes:** Palette PNGs can be provided for Materials,
+which will then be used instead of tinting for items and blocks.
+The palette must have two columns of pixels. The first column
+is a key, and the second is an associated value
+pixel. The palette is used to recolor Shape textures by
+replacing all key pixels (by exact RGB color) with their value
+pixel, maintaining the alpha of the original texture. If a
+color in the Shape texture is missing in the palette, the last
+entry in the palette is used. A fully transparent key will match
+nothing, but can still be the last entry used as the fallback.
 
 In either system, individual Shapes of a specific Material can
 be given custom textures through textures at
-`assets/materiallib/textures/<items|blocks>/mloverrides/<material>/<shape>.png`.
+`assets/<modid>/textures/<items|blocks>/mloverrides/<material>/<shape>.png`,
+where `<modid>` is the Material's modid.
 Names match by exact case. An override is not tinted or
-palette-colored. Overrides can also replace layer and overlay
-textures.
+palette-colored. Overrides can also replace layer, top, and
+overlay textures. If the base is overridden, all related
+TextureSet art is ignored. Otherwise, override layer, top,
+and overlay textures draw over the TextureSet art, for example
+a material-specific `_TOP` over its TextureSet's base.
 
 > [!NOTE]
 >
 > MaterialLib's textures rely on specific file paths.
 > - TextureSet paths are
-> `assets/<modid>/textures/<items|blocks>/materials/<set>/<shape>[_LAYER<n>|_OVERLAY].png`,
-> where n is the nth layer, starting at 1. Fluids read from
-> `blocks`.
+> `assets/<modid>/textures/<items|blocks>/materials/<set>/<shape>[_LAYER<n>|_TOP|_OVERLAY].png`,
+> where n is the nth layer, starting at 1. They draw in the
+> order base, `_LAYER1` to `_LAYER<n>`, `_TOP`, `_OVERLAY`.
+> Each part comes from the first TextureSet in the Material's
+> chain that has it, so a TextureSet may provide only layers,
+> a top, or an overlay and use a fallback's base. Numbered
+> layers always come together from one TextureSet. Fluids read
+> from `blocks`.
 > - Palettes are placed in
-> `assets/<modid>/textures/palettes/<name>.png`.
-
-> [!TIP]
->
-> The Palette system allows for more expression than the tint
-> system; however, it requires more work to implement. One must
-> take care that indices are properly maintained, and that the
-> base textures use a number of shades (by value) that all
-> palette columns support. If some Materials need to express
-> more colors than others, consider repeating colors in some
-> columns.
+> `assets/<modid>/textures/palettes/<MaterialName>.png`,
+> matching the name's case.
+> - Shape textures may be animated with standard `.mcmeta`
+> files. The base, layer, top, and overlay textures of a Shape,
+> whether from a texture set or an override, **_do not_** need
+> to match each other's frames or speed.
 
 ## Examples
 `ExampleContent` contains examples on using various API

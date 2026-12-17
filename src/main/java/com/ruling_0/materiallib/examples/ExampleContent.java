@@ -20,7 +20,7 @@ import cpw.mods.fml.common.registry.GameRegistry;
 /// during construction as described in the event doc. This handler subscribes in preInit, once the config is read.
 ///
 /// The materials are TestIron and TestGold, which both tint a base texture, and TestPalette, which bakes the
-/// same art through a palette column instead.
+/// same art through its palette png instead.
 /// The testFrame block shape reaches all three materials through the Test family; the testGear
 /// item shape, ingot and block shapes, test fluid shape, testBucket fluid-in-container shape, and testOre
 /// block shape are generated on the materials directly. testOre demonstrates block shape variants: a stone
@@ -30,11 +30,9 @@ import cpw.mods.fml.common.registry.GameRegistry;
 /// TestGold show per-pair display names. TestGold is emissive and testOre sets emissive layers, so TestGold's
 /// testOre icon glows.
 ///
-/// TestPalette draws column 1 of the `test` palette, a four-entry column short enough to merge the art's darker
-/// shades. Its ingot2 shape shows the composite: the numbered layers baked through the same column and the
-/// `_OVERLAY` left in its authored colors, flattened into one animated sprite from layers that are two-frame
-/// strips themselves. testOre draws the baked icon over its untinted vanilla variant bases and testBucket a baked
-/// fill over its untinted base, while the fluid still tints from the material's TINT.
+/// TestPalette colors the test art through `palettes/TestPalette.png`. Its ingot2, whose `_OVERLAY` animates on its own
+/// timeline, shows a stack drawn in passes. Every other TestPalette shape is flattened into one sprite, and its fluid
+/// still tints from TINT.
 public final class ExampleContent {
 
     /// The base texture testOre's `stone` variant draws under its tinted material icon. Must name a texture the
@@ -53,25 +51,25 @@ public final class ExampleContent {
         TextureSet test = TextureSet.of(MaterialLib.MODID, "test");
 
         Shape testGear = MaterialLibAPI.newItemShape(MaterialLib.MODID, "testGear")
-            .displayNameKey("format.materiallib.testGear")
+            .localizationFormatKey("format.materiallib.testGear")
             .oreDict("gear", "cog")
             .build();
 
         Shape ingot = MaterialLibAPI.newItemShape(MaterialLib.MODID, "ingot").build();
         Shape ingot2 = MaterialLibAPI.newItemShape(MaterialLib.MODID, "ingot2")
-            .displayNameKey("format.materiallib.ingot2")
+            .localizationFormatKey("format.materiallib.ingot2")
             .build();
 
         Shape block = MaterialLibAPI.newBlockShape(MaterialLib.MODID, "block").build();
 
         Shape testFrame = MaterialLibAPI.newBlockShape(MaterialLib.MODID, "testFrame")
-            .displayNameKey("format.materiallib.testFrame")
+            .localizationFormatKey("format.materiallib.testFrame")
             .oreDict("frameGt")
             .harvestTool("wrench")
             .build();
 
         Shape testOre = MaterialLibAPI.newBlockShape(MaterialLib.MODID, "testOre")
-            .displayNameKey("format.materiallib.testOre")
+            .localizationFormatKey("format.materiallib.testOre")
             .oreDict("ore")
             .variants("stone", "cobblestone").variantBase("stone", TEST_ORE_STONE_BASE_TEXTURE)
             .variantBase("cobblestone", TEST_ORE_COBBLESTONE_BASE_TEXTURE)
@@ -80,11 +78,11 @@ public final class ExampleContent {
             .build();
 
         Shape testFluid = MaterialLibAPI.newFluidShape(MaterialLib.MODID, "test")
-            .displayNameKey("format.materiallib.test")
+            .localizationFormatKey("format.materiallib.test")
             .iconPath("minecraft:water_still").build();
 
         Shape testBucket = MaterialLibAPI.newFluidInContainerShape(MaterialLib.MODID, "testBucket")
-            .displayNameKey("format.materiallib.testBucket")
+            .localizationFormatKey("format.materiallib.testBucket")
             .oreDict("bucket")
             .fluid(testFluid)
             .emptyContainer(new ItemStack(Items.bucket)).emptyIcon("minecraft:bucket_empty")
@@ -108,7 +106,7 @@ public final class ExampleContent {
 
         MaterialLibAPI.newMaterial(MaterialLib.MODID, "TestPalette", test)
             .addToFamily(testFamily)
-            .usePalette(MaterialLib.MODID, "test", 1).setTint(0xFF4488FF)
+            .setTint(0xFF4488FF)
             .generateShapes(testGear, ingot, block, testFluid, testBucket, testOre, ingot2)
             .addTooltip("Palette baked")
             .build();

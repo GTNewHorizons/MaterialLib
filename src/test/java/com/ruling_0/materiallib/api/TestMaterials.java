@@ -29,6 +29,6 @@ final class TestMaterials {
     /// Declares `name` for `modid` with exactly `properties` and no shapes, families, tooltip or overrides.
     static Material declare(MaterialRegistry registry, String modid, String name, Map<Property<?>, Object> properties) {
         return registry.declare(name, new MaterialDeclaration(modid, properties, Set.of(), Set.of(), List.of(),
-            List.of(), Map.of()));
+            List.of(), Map.of(), false));
     }
 }

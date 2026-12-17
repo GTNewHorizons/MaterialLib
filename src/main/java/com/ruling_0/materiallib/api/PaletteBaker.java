@@ -1,70 +1,80 @@
 package com.ruling_0.materiallib.api;
 
-/// Handles the pixel-level arithmetic behind [PaletteRef].
-///
-/// A base texture's distinct HSV values are ranked from brightest to darkest, and each pixel takes the palette
-/// entry at its value's rank.
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.TreeMap;
+
+/// Recolors shape art through a palette and flattens layers. The README describes the palette format.
 final class PaletteBaker {
 
     private PaletteBaker() {}
 
-    /// A base texture reduced to palette ranks. `indices` holds each pixel's rank, or -1 where the pixel is fully
-    /// transparent and takes no color from the palette; `alphas` holds each pixel's own alpha, which survives
-    /// baking untouched. `uniqueCount` is the number of ranks.
-    record IndexedImage(int width, int height, int[] indices, int[] alphas, int uniqueCount) {}
+    /// A palette png read into the color for each key. Built through [PaletteBaker#palette].
+    static final class Palette {
 
-    /// Ranks the distinct shades of `argb` by descending value and maps every pixel to its rank. Shades carried
-    /// only by fully transparent pixels are ignored.
-    static IndexedImage index(int[] argb, int width, int height) {
-        boolean[] present = new boolean[256];
-        for (int pixel : argb) {
-            if ((pixel >>> 24) != 0) present[value(pixel)] = true;
+        private final int[] keys;
+        private final int[] colors;
+        private final int fallback;
+
+        private Palette(int[] keys, int[] colors, int fallback) {
+            this.keys = keys;
+            this.colors = colors;
+            this.fallback = fallback;
         }
-        int[] rankOf = new int[256];
-        int ranks = 0;
-        for (int shade = 255; shade >= 0; shade--) {
-            if (present[shade]) rankOf[shade] = ranks++;
+
+        /// The `0xRRGGBB` color for art pixels of color `rgb`, given as `0xRRGGBB`.
+        int color(int rgb) {
+            int row = Arrays.binarySearch(keys, rgb);
+            return row >= 0 ? colors[row] : fallback;
         }
-        int[] indices = new int[argb.length];
-        int[] alphas = new int[argb.length];
-        for (int i = 0; i < argb.length; i++) {
-            int alpha = argb[i] >>> 24;
-            alphas[i] = alpha;
-            indices[i] = alpha == 0 ? -1 : rankOf[value(argb[i])];
+
+        /// Whether some row's key pixel has color `rgb`, given as `0xRRGGBB`.
+        boolean indexes(int rgb) {
+            return Arrays.binarySearch(keys, rgb) >= 0;
         }
-        return new IndexedImage(width, height, indices, alphas, ranks);
     }
 
-    /// Recolors `base` through `palette`, one entry per rank. Ranks past the palette's last entry take that last
-    /// entry. A palette entry's own alpha is ignored: each pixel keeps the base's alpha, and a fully transparent
-    /// pixel stays fully transparent.
-    static int[] bake(IndexedImage base, int[] palette) {
-        int[] indices = base.indices();
-        int[] alphas = base.alphas();
-        int[] baked = new int[indices.length];
-        int last = palette.length - 1;
+    /// The palette in a png's first two columns, or null when the png is narrower than two columns or holds no entries.
+    static Palette palette(int[] argb, int width, int height) {
+        if (width < 2) return null;
+        int entries = height;
+        while (entries > 0 && (argb[(entries - 1) * width + 1] >>> 24) == 0) {
+            entries--;
+        }
+        if (entries == 0) return null;
+        TreeMap<Integer, Integer> rows = new TreeMap<>();
+        for (int row = 0; row < entries; row++) {
+            int key = argb[row * width];
+            if ((key >>> 24) == 0) continue;
+            rows.putIfAbsent(key & 0xFFFFFF, argb[row * width + 1] & 0xFFFFFF);
+        }
+        int[] keys = rows.keySet().stream().mapToInt(Integer::intValue).toArray();
+        int[] colors = rows.values().stream().mapToInt(Integer::intValue).toArray();
+        return new Palette(keys, colors, argb[(entries - 1) * width + 1] & 0xFFFFFF);
+    }
+
+    /// Recolors `art` through `palette`. Each pixel keeps the art's alpha, and a fully transparent pixel stays fully
+    /// transparent.
+    static int[] bake(int[] art, Palette palette) {
+        int[] baked = new int[art.length];
         for (int i = 0; i < baked.length; i++) {
-            int rank = indices[i];
-            if (rank < 0) continue;
-            baked[i] = (alphas[i] << 24) | (palette[Math.min(rank, last)] & 0xFFFFFF);
+            int alpha = art[i] >>> 24;
+            if (alpha == 0) continue;
+            baked[i] = (alpha << 24) | palette.color(art[i] & 0xFFFFFF);
         }
         return baked;
     }
 
-    /// Column `column` of a palette png, its entries running top to bottom, or null if the column lies outside the
-    /// png or holds no entries at all. Trailing fully transparent pixels are dropped.
-    static int[] paletteColumn(int[] argb, int width, int height, int column) {
-        if (column < 0 || column >= width) return null;
-        int entries = height;
-        while (entries > 0 && (argb[(entries - 1) * width + column] >>> 24) == 0) {
-            entries--;
+    /// The number of distinct colors among the visible pixels of `art` that no row of `palette` indexes.
+    static int unmatched(int[] art, Palette palette) {
+        Set<Integer> seen = new HashSet<>();
+        int unmatched = 0;
+        for (int pixel : art) {
+            if ((pixel >>> 24) == 0 || !seen.add(pixel & 0xFFFFFF)) continue;
+            if (!palette.indexes(pixel & 0xFFFFFF)) unmatched++;
         }
-        if (entries == 0) return null;
-        int[] palette = new int[entries];
-        for (int entry = 0; entry < entries; entry++) {
-            palette[entry] = argb[entry * width + column];
-        }
-        return palette;
+        return unmatched;
     }
 
     /// Draws `src` over `dst` in place, leaving `dst` holding the flattened result. Both arrays cover the same
@@ -93,9 +103,5 @@ final class PaletteBaker {
             int blue = ((src[i] & 0xFF) * srcAlpha + (dst[i] & 0xFF) * carried + half) / alpha;
             dst[i] = (alpha << 24) | (red << 16) | (green << 8) | blue;
         }
-    }
-
-    private static int value(int argb) {
-        return Math.max(Math.max((argb >> 16) & 0xFF, (argb >> 8) & 0xFF), argb & 0xFF);
     }
 }

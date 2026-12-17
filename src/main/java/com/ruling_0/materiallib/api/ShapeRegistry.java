@@ -16,12 +16,16 @@ import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemStack;
 
 import net.minecraftforge.fluids.Fluid;
+import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.oredict.OreDictionary;
 
 import com.ruling_0.materiallib.MaterialLib;
+import com.ruling_0.materiallib.api.ShapeOverride.ItemOverride;
+import com.ruling_0.materiallib.api.ShapeOverride.NamedFluid;
 
 import cpw.mods.fml.common.Loader;
+import cpw.mods.fml.common.ModContainer;
 import cpw.mods.fml.common.registry.GameRegistry;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
@@ -34,13 +38,15 @@ import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
 /// Holds the item, block, or fluid backing every [Shape] and finishes their setup once the material registry has
 /// resolved.
 ///
-/// A pair served by a shape override (see [Material]) keeps the shape in [Material#getShapes] but is not among the
-/// shape's served materials. [#getStack] returns the overriding item, and shape consumers still receive the pair.
+/// A pair served by an item or block override (see [Material]) keeps the shape in [Material#getShapes] but is not among
+/// the shape's served materials. [#getStack] returns the overriding item, and shape consumers still receive the pair. A
+/// pair served by a fluid override stays among the served materials, and [#getFluid] returns the other mod's fluid.
 public final class ShapeRegistry {
 
     private static final ShapeRegistry INSTANCE = new ShapeRegistry();
 
     private final ShapeUnification unification = new ShapeUnification();
+    private final OwnedShapes owned = new OwnedShapes();
     private final EmptyContainers emptyContainers = new EmptyContainers();
     private final List<ServedShape> servedShapes = new ObjectArrayList<>();
     private final List<BackedShape> backedShapes = new ObjectArrayList<>();
@@ -60,7 +66,8 @@ public final class ShapeRegistry {
     private Map<String, String> persistedOwners = new LinkedHashMap<>();
     private Map<String, String> assignedOwners = new LinkedHashMap<>();
     private final PendingOps pendingOps = new PendingOps();
-    private final Map<BackedShape, Map<Material, ShapeOverride>> overrides = new Reference2ObjectLinkedOpenHashMap<>();
+    private final Map<BackedShape, Map<Material, ItemOverride>> overrides = new Reference2ObjectLinkedOpenHashMap<>();
+    private final Map<ShapeFluid, Map<Material, NamedFluid>> fluidOverrides = new Reference2ObjectLinkedOpenHashMap<>();
     private volatile OverrideSubstitutions overrideSubstitutions;
     private final Map<Fluid, FluidMaterialInfo> fluidMaterials = new Reference2ObjectOpenHashMap<>();
     private volatile Map<Item, Int2ObjectMap<StackMaterialInfo>> overrideItems;
@@ -115,10 +122,27 @@ public final class ShapeRegistry {
     /// Records a shape as a candidate to own its name and returns the shape to generate. The owner is chosen at
     /// [#resolve], so the returned shape is unified onto the owner's backing object or fluid then.
     Shape register(ServedShape shape) {
+        recordRegistration(shape);
+        return unification.register(shape);
+    }
+
+    /// As [#register], for a shape that loses the election to any candidate not marked low priority.
+    Shape registerLowPrio(ServedShape shape) {
+        recordRegistration(shape);
+        return unification.registerLowPrio(shape);
+    }
+
+    /// Records a shape as the sole owner of its name and returns the shape to generate. Resolve fails when any
+    /// other shape declares the name.
+    Shape registerOwned(ServedShape shape) {
+        recordRegistration(shape);
+        return unification.register(shape, true);
+    }
+
+    private void recordRegistration(ServedShape shape) {
         requireRegistration("register shape " + Names.key(shape.getModId(), shape.getName()));
         recordType(shape.getName(), typeOf(shape));
         claimBlockNames(shape);
-        return unification.register(shape);
     }
 
     /// Reserves the FML registry names a block shape's backing blocks will register under: the shape name for a
@@ -236,12 +260,36 @@ public final class ShapeRegistry {
     /// The overriding stack of `material` in the canonical `shape` with size `amount`, or null when MaterialLib mints
     /// the pair.
     ItemStack overrideStack(Material material, BackedShape shape, int amount) {
-        Map<Material, ShapeOverride> byMaterial = overrides.get(shape);
-        ShapeOverride override = byMaterial == null ? null : byMaterial.get(material);
+        Map<Material, ItemOverride> byMaterial = overrides.get(shape);
+        ItemOverride override = byMaterial == null ? null : byMaterial.get(material);
         if (override == null) return null;
-        ItemStack stack = override.resolve();
+        ItemStack stack = override.itemStack();
         stack.stackSize = amount;
         return stack;
+    }
+
+    /// Binds every fluid override not yet bound by a lookup. Throws [IllegalStateException] for a name matching no
+    /// fluid. Invoked once by MaterialLib's init handler; other mods must not call this.
+    public void bindFluidOverrides() {
+        requireResolved("bind fluid overrides");
+        for (Map.Entry<ShapeFluid, Map<Material, NamedFluid>> shapeEntry : fluidOverrides.entrySet()) {
+            ShapeFluid shape = shapeEntry.getKey();
+            for (Map.Entry<Material, NamedFluid> entry : shapeEntry.getValue().entrySet()) {
+                if (shape.fluid(entry.getKey()) == null) bindFluidOverride(shape, entry.getKey(), entry.getValue());
+            }
+        }
+    }
+
+    /// Serves `material` in `shape` with the fluid `override` names, and registers it in the containers of `shape`.
+    private void bindFluidOverride(ShapeFluid shape, Material material, NamedFluid override) {
+        Fluid fluid = override.fluid();
+        shape.bindOverride(material, fluid);
+        fluidMaterials.putIfAbsent(fluid, new FluidMaterialInfo(shape, material));
+        for (ShapeFluidInContainer container : containerShapes) {
+            if (unification.canonical(container.getFluidShape()) == shape && container.serves(material)) {
+                container.registerContainer(shape, material);
+            }
+        }
     }
 
     /// Binds every override naming another mod's item and registers it in the oredict. Throws [IllegalStateException]
@@ -249,7 +297,7 @@ public final class ShapeRegistry {
     public void bindNamedOverrides() {
         requireResolved("bind shape overrides");
         forEachOverride((shape, material, override) -> {
-            if (override instanceof ShapeOverride.Named) registerOreDictionary(shape, material, override.resolve());
+            if (override instanceof ItemOverride.Named) registerOreDictionary(shape, material, override.itemStack());
         });
         namedOverridesBound = true;
         overrideItems = null;
@@ -284,8 +332,8 @@ public final class ShapeRegistry {
     }
 
     private void forEachOverride(OverrideVisitor visitor) {
-        for (Map.Entry<BackedShape, Map<Material, ShapeOverride>> shapeEntry : overrides.entrySet()) {
-            for (Map.Entry<Material, ShapeOverride> entry : shapeEntry.getValue().entrySet()) {
+        for (Map.Entry<BackedShape, Map<Material, ItemOverride>> shapeEntry : overrides.entrySet()) {
+            for (Map.Entry<Material, ItemOverride> entry : shapeEntry.getValue().entrySet()) {
                 visitor.visit(shapeEntry.getKey(), entry.getKey(), entry.getValue());
             }
         }
@@ -293,7 +341,7 @@ public final class ShapeRegistry {
 
     private interface OverrideVisitor {
 
-        void visit(BackedShape shape, Material material, ShapeOverride override);
+        void visit(BackedShape shape, Material material, ItemOverride override);
     }
 
     /// The itemstack of `material` in the given variant of `shape`, with the given stack size. The shape must be
@@ -405,8 +453,8 @@ public final class ShapeRegistry {
             Map<Item, Int2ObjectMap<StackMaterialInfo>> built = new Reference2ObjectOpenHashMap<>();
             boolean includeNamed = namedOverridesBound;
             forEachOverride((shape, material, override) -> {
-                if (override instanceof ShapeOverride.Named && !includeNamed) return;
-                ItemStack stack = override.resolve();
+                if (override instanceof ItemOverride.Named && !includeNamed) return;
+                ItemStack stack = override.itemStack();
                 built.computeIfAbsent(stack.getItem(), item -> new Int2ObjectOpenHashMap<>())
                     .putIfAbsent(stack.getItemDamage(), new StackMaterialInfo(shape, null, material));
             });
@@ -416,18 +464,24 @@ public final class ShapeRegistry {
         return items;
     }
 
-    /// The overrides serving `material`'s shapes as sorted ';'-joined `shape=item` pairs, or empty before shapes
-    /// resolve.
+    /// The item, block and fluid overrides serving `material`'s shapes as sorted ';'-joined `shape=override` pairs, or
+    /// empty before shapes resolve.
     String describeOverrides(Material material) {
         if (!resolved) return "";
         List<String> pairs = new ObjectArrayList<>();
         forEachOverride((shape, overridden, override) -> {
-            if (overridden == material) {
-                pairs.add(Names.key(shape.getModId(), shape.getName()) + "=" + override.describe());
-            }
+            if (overridden == material) pairs.add(describePair(shape, override));
+        });
+        fluidOverrides.forEach((shape, byMaterial) -> {
+            ShapeOverride override = byMaterial.get(material);
+            if (override != null) pairs.add(describePair(shape, override));
         });
         pairs.sort(null);
         return String.join(";", pairs);
+    }
+
+    private static String describePair(Shape shape, ShapeOverride override) {
+        return Names.key(shape.getModId(), shape.getName()) + "=" + override.describe();
     }
 
     /// The fluid shape and material `fluid` serves, or null when it serves none.
@@ -444,6 +498,7 @@ public final class ShapeRegistry {
         if (!(canonical instanceof ShapeFluid fluid)) {
             throw new IllegalArgumentException(canonical + " is not a fluid shape");
         }
+        requireBound(fluid, material);
         return fluid.fluid(material);
     }
 
@@ -456,7 +511,21 @@ public final class ShapeRegistry {
             throw new IllegalArgumentException(canonical + " is not a fluid shape");
         }
         requireServes(fluid, material);
+        requireBound(fluid, material);
         return fluid.fluidStack(material, amount);
+    }
+
+    /// Binds a pair's fluid override at the first lookup after its mod registers the fluid. Rejects a lookup made
+    /// before the fluid is registered.
+    private void requireBound(ShapeFluid fluid, Material material) {
+        NamedFluid override = fluidOverrides.getOrDefault(fluid, Map.of()).get(material);
+        if (override == null || fluid.fluid(material) != null) return;
+        if (FluidRegistry.getFluid(override.fluidName()) == null) {
+            throw new IllegalStateException(
+                material.getKey() + " in " + fluid + " is served by fluid override " + override.describe() +
+                    ", whose fluid is not registered yet");
+        }
+        bindFluidOverride(fluid, material, override);
     }
 
     /// Rejects a material that does not generate a shape.
@@ -469,7 +538,8 @@ public final class ShapeRegistry {
     /// Picks each name's owner, folds the merged-away declarations' properties into it, applies the queued
     /// [ShapeEdit]s, registers the owner's backing object and the item behind each empty container, binds each
     /// shape to the materials that generate it, registers fluids and the fluid container mappings, and registers
-    /// the oredict entries.
+    /// the oredict entries. An owned item or block shape is excepted: its mod registers its backing object, oredict
+    /// entries, and container mappings through [#registerShapeWithGame].
     ///
     /// Properties merge before the edits drain, as in [MaterialRegistry#resolve], so an edit overrides what any
     /// declaration set. Invoked by MaterialLib's preInit handler after [MaterialRegistry#resolve]; other mods must
@@ -495,6 +565,35 @@ public final class ShapeRegistry {
             blockShapes.size(), fluidShapes.size());
     }
 
+    /// Registers an owned item or block shape with the game, followed by its oredict entries and, for a
+    /// fluid-in-container shape, its container mappings. Throws [IllegalStateException] unless shapes have resolved,
+    /// `shape` is owned and not yet registered, the active mod is the shape's mod, and `shape` is not a [ShapeFluid].
+    /// Invoked through [MaterialLibAPI#registerShapeWithGame].
+    void registerShapeWithGame(Shape shape) {
+        if (!(shape instanceof BackedShape backed)) {
+            throw new IllegalStateException(
+                "Cannot register fluid shape " + shape.getModId() + ":" + shape.getName() +
+                    " through registerShapeWithGame.");
+        }
+        if (!resolved) {
+            throw new IllegalStateException(
+                "Cannot register " + shape.getModId() + ":" + shape.getName() +
+                    " with the game before shapes resolve. Call registerShapeWithGame from " + shape.getModId() +
+                    "'s preInit, and declare required-after:materiallib in its dependencies.");
+        }
+        ModContainer active = Loader.instance().activeModContainer();
+        owned.markRegistered(shape, active == null ? null : active.getModId());
+        backed.registerWithGame();
+        registerOreDictionary(backed);
+        if (backed instanceof ShapeFluidInContainer container) registerFluidContainers(container);
+    }
+
+    /// Throws [IllegalStateException] naming each owned shape whose mod has not registered it with the game.
+    /// Invoked by MaterialLib's init handler; other mods must not call this.
+    public void requireOwnedShapesRegistered() {
+        owned.requireAllRegistered();
+    }
+
     /// Runs every init-phase shape consumer once per (shape, material) pair for the shape it targets.
     /// Invoked once by MaterialLib's init handler; other mods must not call this.
     public void runInitConsumers() {
@@ -510,9 +609,10 @@ public final class ShapeRegistry {
     }
 
     /// Sorts every canonical shape into its type and registers each backing item or block with FML under
-    /// MaterialLib's domain (`materiallib:<name>`). The domain is MaterialLib's because this runs in MaterialLib's
-    /// preInit handler (FML restriction). Fluid shapes register their Forge fluids, and fluid containers their
-    /// container mappings, later -- once served materials are known.
+    /// MaterialLib's domain (`materiallib:<name>`), except owned shapes, which their mod registers through
+    /// [#registerShapeWithGame]. The domain is MaterialLib's because this runs in MaterialLib's preInit handler (FML
+    /// restriction). Fluid shapes register their Forge fluids, and fluid containers their container mappings, later --
+    /// once served materials are known.
     private void collectCanonicalShapes() {
         for (ServedShape served : unification.canonicalShapes()) {
             servedShapes.add(served);
@@ -521,7 +621,8 @@ public final class ShapeRegistry {
                 fluidShapes.add(fluid);
             }
             else if (served instanceof BackedShape backed) {
-                backed.registerWithGame();
+                if (unification.isOwned(backed)) owned.add(backed);
+                else backed.registerWithGame();
                 backedShapes.add(backed);
                 if (backed instanceof ShapeItem item) {
                     itemShapes.add(item);
@@ -605,9 +706,22 @@ public final class ShapeRegistry {
                 if (override == null) {
                     materials.add(material);
                 }
-                else if (isOverridable(canonical)) {
+                else if (override instanceof NamedFluid fluidOverride) {
+                    if (canonical instanceof ShapeFluid fluid) {
+                        fluidOverrides.computeIfAbsent(fluid, key -> new Reference2ObjectLinkedOpenHashMap<>())
+                            .put(material, fluidOverride);
+                    }
+                    else {
+                        MaterialLib.LOG.warn(
+                            "Ignoring the fluid override of {} in {}: only fluid shapes take a fluid override",
+                            material.getKey(),
+                            canonical);
+                    }
+                    materials.add(material);
+                }
+                else if (override instanceof ItemOverride itemOverride && isOverridable(canonical)) {
                     overrides.computeIfAbsent((BackedShape) canonical, key -> new Reference2ObjectLinkedOpenHashMap<>())
-                        .put(material, override);
+                        .put(material, itemOverride);
                 }
                 else {
                     MaterialLib.LOG.warn(
@@ -638,7 +752,7 @@ public final class ShapeRegistry {
 
     /// The materials generating `shape` in index order, including pairs a shape override serves.
     private Material[] generatingMaterials(ServedShape shape) {
-        Map<Material, ShapeOverride> overridden = overrides.get(shape);
+        Map<Material, ItemOverride> overridden = overrides.get(shape);
         if (overridden == null) return shape.getServedMaterials();
         List<Material> materials = new ObjectArrayList<>(shape.getServedMaterials());
         materials.addAll(overridden.keySet());
@@ -655,9 +769,10 @@ public final class ShapeRegistry {
         Set<String> usedFluidNames = new ObjectOpenHashSet<>();
         for (ShapeFluid fluid : fluidShapes) {
             logCandidateDivergence(fluid);
-            fluid.registerFluids(usedFluidNames);
+            fluid.registerFluids(usedFluidNames, fluidOverrides.getOrDefault(fluid, Map.of()));
             for (Material material : fluid.getServedMaterials()) {
-                fluidMaterials.putIfAbsent(fluid.fluid(material), new FluidMaterialInfo(fluid, material));
+                Fluid registered = fluid.fluid(material);
+                if (registered != null) fluidMaterials.putIfAbsent(registered, new FluidMaterialInfo(fluid, material));
             }
         }
     }
@@ -677,35 +792,43 @@ public final class ShapeRegistry {
     /// generating a container also generates the container's fluid shape.
     private void registerFluidContainers() {
         for (ShapeFluidInContainer container : containerShapes) {
-            Shape canonical = unification.canonical(container.getFluidShape());
-            if (!(canonical instanceof ShapeFluid fluid)) {
-                throw new IllegalStateException(
-                    container + " names " + canonical + " as a fluid, which is not a fluid shape");
-            }
-            for (Material material : container.getServedMaterials()) {
-                if (!fluid.serves(material)) {
-                    throw new IllegalStateException(
-                        "Material " + material.getKey() + " generates fluid-in-container shape " + container +
-                            " but not its fluid shape " + fluid);
-                }
-            }
-            container.registerContainers(fluid);
+            if (!owned.contains(container)) registerFluidContainers(container);
         }
         MaterialLib.LOG.info("Registered fluid containers for {} shapes", containerShapes.size());
     }
 
-    private void registerOreDictionary() {
-        for (BackedShape shape : backedShapes) {
-            for (Material material : shape.getServedMaterials()) {
-                ItemStack stack = shape.getStack(material, 1);
-                for (String prefix : shape.getOreDicts()) {
-                    OreDictionary.registerOre(prefix + material.getName(), stack);
-                }
+    private void registerFluidContainers(ShapeFluidInContainer container) {
+        Shape canonical = unification.canonical(container.getFluidShape());
+        if (!(canonical instanceof ShapeFluid fluid)) {
+            throw new IllegalStateException(
+                container + " names " + canonical + " as a fluid, which is not a fluid shape");
+        }
+        for (Material material : container.getServedMaterials()) {
+            if (!fluid.serves(material)) {
+                throw new IllegalStateException(
+                    "Material " + material.getKey() + " generates fluid-in-container shape " + container +
+                        " but not its fluid shape " + fluid);
             }
         }
+        container.registerContainers(fluid);
+    }
+
+    private void registerOreDictionary() {
+        for (BackedShape shape : backedShapes) {
+            if (!owned.contains(shape)) registerOreDictionary(shape);
+        }
         forEachOverride((shape, material, override) -> {
-            if (override instanceof ShapeOverride.Eager) registerOreDictionary(shape, material, override.resolve());
+            if (override instanceof ItemOverride.Eager) registerOreDictionary(shape, material, override.itemStack());
         });
+    }
+
+    private static void registerOreDictionary(BackedShape shape) {
+        for (Material material : shape.getServedMaterials()) {
+            ItemStack stack = shape.getStack(material, 1);
+            for (String prefix : shape.getOreDicts()) {
+                OreDictionary.registerOre(prefix + material.getName(), stack);
+            }
+        }
     }
 
     /// Registers an overriding stack under the shape's oredict names, skipping a name it already carries.

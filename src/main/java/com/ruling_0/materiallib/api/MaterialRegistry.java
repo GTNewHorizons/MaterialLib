@@ -151,7 +151,7 @@ public final class MaterialRegistry {
         for (Material material : materials.values()) {
             String name = material.getName();
             String ownerModid = OwnerElection.choose("Material", name, material.declarations(),
-                MaterialDeclaration::modid, persistedOwners.get(name), "declared");
+                MaterialDeclaration::modid, MaterialDeclaration::lowPrio, persistedOwners.get(name), "declared");
             assignedOwners.put(name, ownerModid);
             material.unify(ownerModid);
             for (MaterialDeclaration other : material.otherDeclarations()) {

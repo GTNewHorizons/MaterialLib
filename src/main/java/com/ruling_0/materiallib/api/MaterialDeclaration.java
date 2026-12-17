@@ -13,7 +13,7 @@ import it.unimi.dsi.fastutil.objects.ReferenceLinkedOpenHashSet;
 /// back to the other declarations' texture sets.
 record MaterialDeclaration(String modid, Map<Property<?>, Object> properties, Set<Shape> shapes,
                            Set<Shape> removedShapes, List<String[]> familyKeys, List<String> tooltipLines,
-                           Map<Shape, ShapeOverride> overrides) {
+                           Map<Shape, ShapeOverride> overrides, boolean lowPrio) {
 
     MaterialDeclaration {
         properties = new Reference2ObjectLinkedOpenHashMap<>(properties);

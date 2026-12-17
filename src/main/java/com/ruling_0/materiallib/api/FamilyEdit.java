@@ -1,6 +1,7 @@
 package com.ruling_0.materiallib.api;
 
 import java.util.Arrays;
+import java.util.List;
 import java.util.Objects;
 
 /// Queued cross-mod changes to a [Family] identified by key, obtained from [MaterialLibAPI#editFamily].
@@ -20,6 +21,11 @@ public final class FamilyEdit {
     /// Sets [StandardProperties#TINT] for all members that do not set their own.
     public FamilyEdit setTint(int tint) {
         return setProperty(StandardProperties.TINT, tint);
+    }
+
+    /// As [FamilyBuilder#setFallbackTextureSets].
+    public FamilyEdit setFallbackTextureSets(TextureSet... sets) {
+        return setProperty(StandardProperties.FALLBACK_TEXTURE_SETS, List.of(sets));
     }
 
     /// Sets a property value for all members that do not set their own. Rejects [StandardProperties#TEXTURE_SET].

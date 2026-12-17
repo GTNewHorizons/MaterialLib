@@ -1,11 +1,14 @@
 package com.ruling_0.materiallib.api;
 
 import java.util.Arrays;
+import java.util.List;
 import java.util.Objects;
 
 import net.minecraft.block.Block;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+
+import com.ruling_0.materiallib.api.ShapeOverride.ItemOverride;
 
 /// Queued cross-mod changes to a [Material] identified by key, obtained from [MaterialLibAPI#editMaterial].
 ///
@@ -38,10 +41,14 @@ public final class MaterialEdit {
         return setProperty(StandardProperties.FLUID_TINT, fluidTint);
     }
 
-    /// Sets [StandardProperties#PALETTE], baking the material's shape art through column `column` of the palette
-    /// png `assets/<modid>/textures/palettes/<name>.png` in place of the tint path; see [PaletteRef].
-    public MaterialEdit usePalette(String modid, String name, int column) {
-        return setProperty(StandardProperties.PALETTE, new PaletteRef(modid, name, column));
+    /// As [MaterialBuilder#setFallbackTextureSets].
+    public MaterialEdit setFallbackTextureSets(TextureSet... sets) {
+        return setProperty(StandardProperties.FALLBACK_TEXTURE_SETS, List.of(sets));
+    }
+
+    /// As [MaterialBuilder#setLocalizationKey].
+    public MaterialEdit setLocalizationKey(String key) {
+        return setProperty(StandardProperties.LOCALIZATION_KEY, key);
     }
 
     /// Sets a property value. Rejects [StandardProperties#TEXTURE_SET].
@@ -101,13 +108,13 @@ public final class MaterialEdit {
     /// edit's override beats every declaration's. The last edit for a shape wins.
     public MaterialEdit addShapeOverride(Shape shape, Item item, int meta) {
         Objects.requireNonNull(item, "item must not be null");
-        return addShapeOverride(shape, new ShapeOverride.Eager(new ItemStack(item, 1, meta)));
+        return addShapeOverride(shape, new ItemOverride.Eager(new ItemStack(item, 1, meta)));
     }
 
     /// [#addShapeOverride(Shape, Item, int)] for a block's item form.
     public MaterialEdit addShapeOverride(Shape shape, Block block, int meta) {
         Objects.requireNonNull(block, "block must not be null");
-        return addShapeOverride(shape, new ShapeOverride.Eager(new ItemStack(block, 1, meta)));
+        return addShapeOverride(shape, new ItemOverride.Eager(new ItemStack(block, 1, meta)));
     }
 
     /// [#addShapeOverride(Shape, Item, int)] for another mod's item or block, as
@@ -115,7 +122,7 @@ public final class MaterialEdit {
     public MaterialEdit addShapeOverride(Shape shape, String itemModid, String itemName, int meta) {
         Names.validate("override item modid", itemModid);
         Objects.requireNonNull(itemName, "itemName must not be null");
-        return addShapeOverride(shape, new ShapeOverride.Named(itemModid, itemName, meta));
+        return addShapeOverride(shape, new ItemOverride.Named(itemModid, itemName, meta));
     }
 
     private MaterialEdit addShapeOverride(Shape shape, ShapeOverride override) {

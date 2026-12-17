@@ -34,6 +34,11 @@ public final class FamilyBuilder {
         return setProperty(StandardProperties.TINT, tint);
     }
 
+    /// Sets [StandardProperties#FALLBACK_TEXTURE_SETS] for all members that do not set their own.
+    public FamilyBuilder setFallbackTextureSets(TextureSet... sets) {
+        return setProperty(StandardProperties.FALLBACK_TEXTURE_SETS, List.of(sets));
+    }
+
     /// Sets a property value for all members that do not set their own. Rejects [StandardProperties#TEXTURE_SET].
     public <T> FamilyBuilder setProperty(Property<T> property, T value) {
         StandardProperties.requireSettable(property, value);

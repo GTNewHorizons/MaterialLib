@@ -266,7 +266,7 @@ final class ShapeIcons {
     /// file `exists` accepts, or null when every source misses. Sources run in order: the resource-pack override
     /// ([#overridePath]), `perMaterialIconPath` when non-null, [StandardProperties#TEXTURE_SET],
     /// [StandardProperties#FALLBACK_TEXTURE_SETS] in list order, then the texture set and fallbacks of each
-    /// unification alternative. Within one source, earlier candidate names win. Source-major order keeps a
+    /// other declaration of the material. Within one source, earlier candidate names win. Source-major order keeps a
     /// material's own plain-shape texture ahead of a lower source's variant texture.
     static String resolvePath(Material material, List<String> shapeNameCandidates,
                               Function<Material, String> perMaterialIconPath, Predicate<String> exists) {
@@ -300,8 +300,8 @@ final class ShapeIcons {
 
     /// The icon paths below the override that `material`'s art may sit at, in source order: `perMaterialIconPath`
     /// when non-null, then each candidate name in [StandardProperties#TEXTURE_SET], in each
-    /// [StandardProperties#FALLBACK_TEXTURE_SETS] entry, and in the texture set and fallbacks of each unification
-    /// alternative.
+    /// [StandardProperties#FALLBACK_TEXTURE_SETS] entry, and in the texture set and fallbacks of each other
+    /// declaration of the material.
     private static List<String> sourceRoots(Material material, List<String> shapeNameCandidates,
                                             Function<Material, String> perMaterialIconPath) {
         List<String> roots = new ObjectArrayList<>();
@@ -309,9 +309,9 @@ final class ShapeIcons {
         if (perMaterial != null) roots.add(perMaterial);
         addSetRoots(roots, material.getProperty(StandardProperties.TEXTURE_SET),
             material.getProperty(StandardProperties.FALLBACK_TEXTURE_SETS), shapeNameCandidates);
-        for (Material alternative : material.getAlternatives()) {
-            addSetRoots(roots, alternative.getPropertyIgnoreCanonical(StandardProperties.TEXTURE_SET),
-                alternative.getPropertyIgnoreCanonical(StandardProperties.FALLBACK_TEXTURE_SETS), shapeNameCandidates);
+        for (MaterialDeclaration other : material.otherDeclarations()) {
+            addSetRoots(roots, other.property(StandardProperties.TEXTURE_SET),
+                other.property(StandardProperties.FALLBACK_TEXTURE_SETS), shapeNameCandidates);
         }
         return roots;
     }

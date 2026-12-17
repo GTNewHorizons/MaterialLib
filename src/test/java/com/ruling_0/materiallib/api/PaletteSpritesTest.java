@@ -8,7 +8,6 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -71,9 +70,8 @@ class PaletteSpritesTest {
     /// A material with a palette png, over a base and a layer that do not line up.
     private Material paletteMaterial() throws IOException {
         MaterialRegistry registry = new MaterialRegistry();
-        Material material = new Material(registry, "testmod", "Testiron", Map.of(StandardProperties.TEXTURE_SET, set),
-            Set.of(), List.of());
-        registry.register(material);
+        Material material = TestMaterials.declare(registry, "testmod", "Testiron",
+            Map.of(StandardProperties.TEXTURE_SET, set));
         registry.resolve();
         resources.put(new ResourceLocation("testmod", "textures/palettes/Testiron.png"), 2, 1,
             new int[] { WHITE, 0xFFAA0000 }, null);

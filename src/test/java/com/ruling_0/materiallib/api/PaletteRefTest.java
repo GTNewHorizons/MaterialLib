@@ -20,9 +20,8 @@ class PaletteRefTest {
     @Test
     void aMaterialsPaletteIsThePngNamedAfterItUnderTheFirstDeclaringModidShippingOne() {
         MaterialRegistry registry = new MaterialRegistry();
-        Material owner = new Material(registry, "amod", "StainlessSteel", Map.of(), Set.of(), List.of());
-        registry.register(owner);
-        registry.register(new Material(registry, "bmod", "StainlessSteel", Map.of(), Set.of(), List.of()));
+        Material owner = TestMaterials.declare(registry, "amod", "StainlessSteel", Map.of());
+        TestMaterials.declare(registry, "bmod", "StainlessSteel", Map.of());
         registry.resolve();
         ResourceLocation ownerPng = new ResourceLocation("amod", "textures/palettes/StainlessSteel.png");
         ResourceLocation otherPng = new ResourceLocation("bmod", "textures/palettes/StainlessSteel.png");

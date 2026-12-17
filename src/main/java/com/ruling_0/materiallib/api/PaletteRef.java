@@ -12,12 +12,12 @@ import com.ruling_0.materiallib.MaterialLib;
 record PaletteRef(String modid, String name) {
 
     /// The palette of `material`: the first png accepted by `exists`, looked up under the owner's modid and then under
-    /// each unification alternative's modid in [ShapeIcons#resolvePath]'s order. Null when no png exists.
+    /// each other declaration's modid in [ShapeIcons#resolvePath]'s order. Null when no png exists.
     static PaletteRef find(Material material, Predicate<ResourceLocation> exists) {
         PaletteRef owner = new PaletteRef(material.getModId(), material.getName());
         if (exists.test(owner.png())) return owner;
-        for (Material alternative : material.getAlternatives()) {
-            PaletteRef palette = new PaletteRef(alternative.getModIdIgnoreCanonical(), material.getName());
+        for (MaterialDeclaration other : material.otherDeclarations()) {
+            PaletteRef palette = new PaletteRef(other.modid(), material.getName());
             if (exists.test(palette.png())) return palette;
         }
         return null;

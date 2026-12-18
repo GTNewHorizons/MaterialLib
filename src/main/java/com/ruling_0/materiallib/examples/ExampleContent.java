@@ -28,11 +28,12 @@ import cpw.mods.fml.common.registry.GameRegistry;
 /// through its palette png instead. The testFrame block shape reaches all three materials through the Test family; the
 /// testGear item shape, ingot and block shapes, test fluid shape, testBucket fluid-in-container shape, and testOre
 /// block shape are generated on the materials directly. testOre demonstrates block shape variants: a stone and a
-/// cobblestone variant, each with its own untinted vanilla base texture under the tinted material icon. testOre and
-/// testFluid override their icon paths, and testBucket its untinted base icon. A consumer on testGear adds a shapeless
-/// recipe per material crafting its ingot into its gear, and lang overrides on TestGold show per-pair display names.
-/// TestGold is emissive and testOre sets emissive layers, so TestGold's testOre icon glows. TestIron and TestGold have
-/// placeable fluids, and TestGold's show the fluid callbacks and a chosen block kind.
+/// cobblestone variant, each with its own untinted vanilla base texture under the tinted material icon. testOre and the
+/// fluid shapes override their icon paths, and testBucket its untinted base icon. A consumer on testGear adds a
+/// shapeless recipe per material crafting its ingot into its gear, and lang overrides on TestGold show per-pair display
+/// names. TestGold is emissive and testOre sets emissive layers, so TestGold's testOre icon glows. TestIron and
+/// TestGold also generate the testGas fluid shape and its testCanister container, and their fluids are placeable.
+/// TestGold's fluids show the fluid callbacks and a chosen block kind.
 ///
 /// TestPalette colors the test art through `palettes/TestPalette.png`. Its ingot2, whose `_OVERLAY` animates on its own
 /// timeline, shows a stack drawn in passes. Every other TestPalette shape is flattened into one sprite, and its fluid

@@ -6,7 +6,7 @@ package com.ruling_0.materiallib.api;
 /// reacts with lava as water does, and vanilla treats a [#GAS] kind block as neither water nor lava.
 public enum FluidBlockKind {
 
-    /// Entities swim, are pushed by the current and drown, and burning entities are put out.
+    /// Entities swim, are pushed by the current, and drown. Burning entities are put out.
     WATER,
     /// Entities swim slowly and catch fire.
     LAVA,

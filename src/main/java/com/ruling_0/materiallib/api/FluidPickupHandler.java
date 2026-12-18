@@ -50,8 +50,9 @@ public final class FluidPickupHandler {
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void onFillBucket(FillBucketEvent event) {
         MovingObjectPosition target = event.target;
-        if (event.getResult() == Event.Result.ALLOW || event.current == null || target == null ||
-            target.typeOfHit != MovingObjectPosition.MovingObjectType.BLOCK) return;
+        if (event.getResult() == Event.Result.ALLOW || event.current == null) return;
+        if (event.current.getItem() != Items.bucket) return;
+        if (target == null || target.typeOfHit != MovingObjectPosition.MovingObjectType.BLOCK) return;
         if (!(event.world.getBlock(target.blockX, target.blockY, target.blockZ) instanceof ShapeFluidBlock)) return;
         if (event.getResult() == Event.Result.DENY) {
             event.setCanceled(true);

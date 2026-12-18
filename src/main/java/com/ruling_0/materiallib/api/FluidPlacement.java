@@ -21,18 +21,16 @@ final class FluidPlacement {
 
     private FluidPlacement() {}
 
-    static Property<Boolean> placeableProperty(String fluidShapeName) {
+    /// The property marking a material's fluid in `fluid` placeable. Rejects a non-fluid shape.
+    static Property<Boolean> placeableProperty(Shape fluid) {
+        if (!(fluid instanceof ShapeFluid)) throw new IllegalArgumentException(fluid + " is not a fluid shape");
         return PLACEABLE.computeIfAbsent(
-            fluidShapeName,
+            fluid.getName(),
             name -> Property.of(MaterialLib.MODID, "placeable." + name, false));
     }
 
     static boolean isPlaceable(Material material, Shape fluid) {
-        return material.getProperty(placeableProperty(fluid.getName()));
-    }
-
-    static void requireFluidShape(Shape fluid) {
-        if (!(fluid instanceof ShapeFluid)) throw new IllegalArgumentException(fluid + " is not a fluid shape");
+        return material.getProperty(placeableProperty(fluid));
     }
 
     /// Places the fluid of `filled` at the given position when the player may edit there; see [#place].

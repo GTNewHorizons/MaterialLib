@@ -36,8 +36,7 @@ public final class FamilyBuilder {
 
     /// As [MaterialBuilder#setPlaceable], for all members that do not set their own.
     public FamilyBuilder setPlaceable(Shape fluid, boolean placeable) {
-        FluidPlacement.requireFluidShape(fluid);
-        return setProperty(FluidPlacement.placeableProperty(fluid.getName()), placeable);
+        return setProperty(FluidPlacement.placeableProperty(fluid), placeable);
     }
 
     /// Sets [StandardProperties#FALLBACK_TEXTURE_SETS] for all members that do not set their own.

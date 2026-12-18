@@ -53,8 +53,7 @@ public final class MaterialEdit {
 
     /// As [MaterialBuilder#setPlaceable].
     public MaterialEdit setPlaceable(Shape fluid, boolean placeable) {
-        FluidPlacement.requireFluidShape(fluid);
-        return setProperty(FluidPlacement.placeableProperty(fluid.getName()), placeable);
+        return setProperty(FluidPlacement.placeableProperty(fluid), placeable);
     }
 
     /// Sets a property value. Rejects [StandardProperties#TEXTURE_SET].

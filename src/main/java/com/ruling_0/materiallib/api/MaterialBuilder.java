@@ -81,8 +81,7 @@ public final class MaterialBuilder {
     ///
     /// Turning a pair off removes its block, and worlds holding that block report it missing on load.
     public MaterialBuilder setPlaceable(Shape fluid, boolean placeable) {
-        FluidPlacement.requireFluidShape(fluid);
-        return setProperty(FluidPlacement.placeableProperty(fluid.getName()), placeable);
+        return setProperty(FluidPlacement.placeableProperty(fluid), placeable);
     }
 
     /// Sets a property value. Rejects [StandardProperties#TEXTURE_SET].

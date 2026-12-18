@@ -9,6 +9,8 @@ import net.minecraftforge.fluids.FluidContainerRegistry;
 /// Builds and registers a simple fluid-in-container [Shape] backed by a [ShapeFluidInContainer]. Obtained from
 /// [MaterialLibAPI#newFluidInContainerShape] and finished with [#build]. Mods needing custom behavior subclass
 /// [ShapeFluidInContainer] instead and register through [MaterialLibAPI#registerFluidInContainerShape].
+///
+/// Callbacks added here join those of every other declaration of the name; see [ShapeUnification] for their order.
 public final class FluidInContainerShapeBuilder extends ShapeBuilder<FluidInContainerShapeBuilder> {
 
     private Shape fluidShape;
@@ -16,6 +18,7 @@ public final class FluidInContainerShapeBuilder extends ShapeBuilder<FluidInCont
     private int volume = FluidContainerRegistry.BUCKET_VOLUME;
     private String[] oreDicts;
     private String emptyIconPath;
+    private final ItemCallbacks callbacks = new ItemCallbacks();
 
     FluidInContainerShapeBuilder(String modid, String name) {
         super(modid, name, "Fluid container shape");
@@ -69,6 +72,26 @@ public final class FluidInContainerShapeBuilder extends ShapeBuilder<FluidInCont
         return property(StandardProperties.PLACES_FLUID, true);
     }
 
+    /// As [ItemShapeBuilder#tooltip].
+    public FluidInContainerShapeBuilder tooltip(ShapeTooltipCallback callback) {
+        callbacks.addTooltip(callback);
+        return this;
+    }
+
+    /// Adds a callback that runs when a player uses one of the shape's containers on a block; see
+    /// [ShapeEdit#onItemUse].
+    public FluidInContainerShapeBuilder onItemUse(ItemUseCallback callback) {
+        callbacks.addUse(callback);
+        return this;
+    }
+
+    /// Adds a callback that runs every tick while one of the shape's containers lies dropped in the world; see
+    /// [ShapeEdit#onEntityItemUpdate].
+    public FluidInContainerShapeBuilder onEntityItemUpdate(EntityItemCallback callback) {
+        callbacks.addEntityItem(callback);
+        return this;
+    }
+
     @Override
     void validate() {
         if (fluidShape == null) {
@@ -78,7 +101,9 @@ public final class FluidInContainerShapeBuilder extends ShapeBuilder<FluidInCont
 
     @Override
     ServedShape create() {
-        return new ShapeFluidInContainer(modid, name, fluidShape, emptyContainer, volume, emptyIconPath,
-            prefixesOrName(oreDicts));
+        ShapeFluidInContainer shape = new ShapeFluidInContainer(modid, name, fluidShape, emptyContainer, volume,
+            emptyIconPath, prefixesOrName(oreDicts));
+        callbacks.attachTo(shape);
+        return shape;
     }
 }

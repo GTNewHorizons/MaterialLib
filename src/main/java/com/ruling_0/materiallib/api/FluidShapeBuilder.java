@@ -1,10 +1,14 @@
 package com.ruling_0.materiallib.api;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 
 /// Builds and registers a simple fluid [Shape] backed by a [ShapeFluid]. Obtained from [MaterialLibAPI#newFluidShape]
 /// and finished with [#build]. Mods needing custom fluid behavior subclass [ShapeFluid] instead and register through
 /// [MaterialLibAPI#registerFluidShape].
+///
+/// Callbacks added here join those of every other declaration of the name; see [ShapeUnification] for their order.
 public final class FluidShapeBuilder extends ShapeBuilder<FluidShapeBuilder> {
 
     private FluidNamer namer;
@@ -12,6 +16,9 @@ public final class FluidShapeBuilder extends ShapeBuilder<FluidShapeBuilder> {
     private IconPather iconPather;
     private FluidBlockKindChooser kindChooser;
     private FluidBlockConfigurer blockConfigurer;
+    private final List<FluidContactCallback> contactCallbacks = new ArrayList<>();
+    private final List<FluidTickCallback> tickCallbacks = new ArrayList<>();
+    private final List<FluidNeighborCallback> neighborCallbacks = new ArrayList<>();
 
     FluidShapeBuilder(String modid, String name) {
         super(modid, name, "Fluid shape");
@@ -61,8 +68,33 @@ public final class FluidShapeBuilder extends ShapeBuilder<FluidShapeBuilder> {
         return property(StandardProperties.FLUID_FLOW, flow);
     }
 
+    /// Adds a callback that runs while an entity touches the placed block of one of the shape's fluids; see
+    /// [ShapeEdit#onFluidContact].
+    public FluidShapeBuilder onFluidContact(FluidContactCallback callback) {
+        contactCallbacks.add(Objects.requireNonNull(callback, "callback must not be null"));
+        return this;
+    }
+
+    /// Adds a callback that runs when the placed block of one of the shape's fluids ticks, before the fluid flows; see
+    /// [ShapeEdit#onFluidTick].
+    public FluidShapeBuilder onFluidTick(FluidTickCallback callback) {
+        tickCallbacks.add(Objects.requireNonNull(callback, "callback must not be null"));
+        return this;
+    }
+
+    /// Adds a callback that runs when a block next to the placed block of one of the shape's fluids changes; see
+    /// [ShapeEdit#onFluidNeighborChange].
+    public FluidShapeBuilder onFluidNeighborChange(FluidNeighborCallback callback) {
+        neighborCallbacks.add(Objects.requireNonNull(callback, "callback must not be null"));
+        return this;
+    }
+
     @Override
     ServedShape create() {
-        return new ShapeFluid(modid, name, namer, configurer, iconPather, kindChooser, blockConfigurer);
+        ShapeFluid shape = new ShapeFluid(modid, name, namer, configurer, iconPather, kindChooser, blockConfigurer);
+        contactCallbacks.forEach(shape::addContactCallback);
+        tickCallbacks.forEach(shape::addTickCallback);
+        neighborCallbacks.forEach(shape::addNeighborCallback);
+        return shape;
     }
 }

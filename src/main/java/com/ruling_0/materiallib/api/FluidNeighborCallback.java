@@ -4,7 +4,7 @@ import net.minecraft.block.Block;
 import net.minecraft.world.World;
 
 /// A callback that runs when a block next to the placed block of a fluid [Shape] changes, attached through
-/// [ShapeEdit#onFluidNeighborChange].
+/// [FluidShapeBuilder#onFluidNeighborChange] or [ShapeEdit#onFluidNeighborChange].
 @FunctionalInterface
 public interface FluidNeighborCallback {
 

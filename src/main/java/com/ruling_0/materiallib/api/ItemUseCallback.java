@@ -4,7 +4,8 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.world.World;
 
-/// A callback that runs when a player uses an item [Shape]'s item on a block, attached through [ShapeEdit#onItemUse].
+/// A callback that runs when a player uses an item [Shape]'s item on a block, attached through
+/// [ItemShapeBuilder#onItemUse], [FluidInContainerShapeBuilder#onItemUse], or [ShapeEdit#onItemUse].
 @FunctionalInterface
 public interface ItemUseCallback {
 

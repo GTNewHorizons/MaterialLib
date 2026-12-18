@@ -83,6 +83,11 @@ public final class ExampleContent {
 
         Shape testFluid = MaterialLibAPI.newFluidShape(MaterialLib.MODID, "test")
             .localizationFormatKey("format.materiallib.test")
+            .onFluidContact((material, world, x, y, z, entity) -> {
+                if (!"TestGold".equals(material.getName())) return false;
+                entity.attackEntityFrom(DamageSource.inFire, 1.0F);
+                return true;
+            })
             .iconPath("minecraft:water_still").build();
 
         Shape testBucket = MaterialLibAPI.newFluidInContainerShape(MaterialLib.MODID, "testBucket")
@@ -98,6 +103,12 @@ public final class ExampleContent {
             .configureFluid((material, fluid) -> fluid.setGaseous(true).setDensity(-1000))
             .blockKind((material, fluid) -> "TestGold".equals(material.getName()) ? FluidBlockKind.WATER :
                 FluidBlockKindChooser.DEFAULT.choose(material, fluid))
+            .onFluidTick((material, world, x, y, z, random) -> {
+                boolean gilds = "TestGold".equals(material.getName()) &&
+                    world.getBlock(x, y - 1, z) == Blocks.iron_block;
+                if (gilds) world.setBlock(x, y - 1, z, Blocks.gold_block);
+                return gilds;
+            })
             .iconPath("minecraft:water_still").build();
 
         EmptyContainerHandle testCanisterEmpty = MaterialLibAPI
@@ -138,18 +149,6 @@ public final class ExampleContent {
             ItemStack gear = MaterialLibAPI.getStack(material, shape, 1);
             ItemStack ingotStack = MaterialLibAPI.getStack(material, ingot, 1);
             GameRegistry.addShapelessRecipe(gear, ingotStack);
-        });
-
-        MaterialLibAPI.editShape(MaterialLib.MODID, "test").onFluidContact((material, world, x, y, z, entity) -> {
-            if (!"TestGold".equals(material.getName())) return false;
-            entity.attackEntityFrom(DamageSource.inFire, 1.0F);
-            return true;
-        });
-
-        MaterialLibAPI.editShape(MaterialLib.MODID, "testGas").onFluidTick((material, world, x, y, z, random) -> {
-            boolean gilds = "TestGold".equals(material.getName()) && world.getBlock(x, y - 1, z) == Blocks.iron_block;
-            if (gilds) world.setBlock(x, y - 1, z, Blocks.gold_block);
-            return gilds;
         });
     }
 }

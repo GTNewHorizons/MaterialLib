@@ -4,8 +4,8 @@ import java.util.Random;
 
 import net.minecraft.world.World;
 
-/// A callback that runs when the placed block of a fluid [Shape] ticks, attached through [ShapeEdit#onFluidTick]. It
-/// sees both random ticks and scheduled flow ticks.
+/// A callback that runs when the placed block of a fluid [Shape] ticks, attached through
+/// [FluidShapeBuilder#onFluidTick] or [ShapeEdit#onFluidTick]. It sees both random ticks and scheduled flow ticks.
 @FunctionalInterface
 public interface FluidTickCallback {
 

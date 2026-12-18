@@ -9,6 +9,9 @@ import com.ruling_0.materiallib.MaterialLib;
 ///
 /// Unlike a material, a shape is addressed by name alone. Shape names unify across mods into one owner (see
 /// [ShapeUnification]), and an edit applies to that owner. The modid identifies the editor, not the target.
+///
+/// Callbacks attached here run after those added on the shape's builders, in the order attached; see
+/// [ShapeUnification].
 public final class ShapeEdit {
 
     private final ShapeRegistry registry;
@@ -43,9 +46,9 @@ public final class ShapeEdit {
         return this;
     }
 
-    /// Attaches a callback that runs when a player uses one of the shape's items on a block. See [ItemUseCallback]
-    /// for the callback contract. Callbacks run in the order attached. A pair served by an override item from
-    /// [MaterialBuilder#addShapeOverride] does not run them. Skipped with a warning for a non-item shape.
+    /// Attaches a callback that runs when a player uses one of the shape's items on a block. See [ItemUseCallback] for
+    /// the callback contract. A pair served by an override item from [MaterialBuilder#addShapeOverride] does not run
+    /// them. Skipped with a warning for a non-item shape.
     public ShapeEdit onItemUse(ItemUseCallback callback) {
         Objects.requireNonNull(callback, "callback must not be null");
         registry.enqueueShapeOp(modid, name, "attach item use callback to shape", shape -> {
@@ -56,8 +59,7 @@ public final class ShapeEdit {
     }
 
     /// Attaches a callback that runs every tick while one of the shape's items lies dropped in the world. See
-    /// [EntityItemCallback] for the callback contract. Ordering, overridden pairs and non-item shapes are as in
-    /// [#onItemUse].
+    /// [EntityItemCallback] for the callback contract. Overridden pairs and non-item shapes are as in [#onItemUse].
     public ShapeEdit onEntityItemUpdate(EntityItemCallback callback) {
         Objects.requireNonNull(callback, "callback must not be null");
         registry.enqueueShapeOp(modid, name, "attach dropped item callback to shape", shape -> {
@@ -68,8 +70,7 @@ public final class ShapeEdit {
     }
 
     /// Attaches a callback that runs while an entity touches the placed block of one of the shape's fluids. See
-    /// [FluidContactCallback] for the callback contract. Callbacks run in the order attached. Skipped with a warning
-    /// for a non-fluid shape.
+    /// [FluidContactCallback] for the callback contract. Skipped with a warning for a non-fluid shape.
     public ShapeEdit onFluidContact(FluidContactCallback callback) {
         Objects.requireNonNull(callback, "callback must not be null");
         registry.enqueueShapeOp(modid, name, "attach fluid contact callback to shape", shape -> {
@@ -80,7 +81,7 @@ public final class ShapeEdit {
     }
 
     /// Attaches a callback that runs when the placed block of one of the shape's fluids ticks, before the fluid flows.
-    /// See [FluidTickCallback] for the callback contract. Ordering and non-fluid shapes are as in [#onFluidContact].
+    /// See [FluidTickCallback] for the callback contract. Skipped with a warning for a non-fluid shape.
     public ShapeEdit onFluidTick(FluidTickCallback callback) {
         Objects.requireNonNull(callback, "callback must not be null");
         registry.enqueueShapeOp(modid, name, "attach fluid tick callback to shape", shape -> {
@@ -91,7 +92,7 @@ public final class ShapeEdit {
     }
 
     /// Attaches a callback that runs when a block next to the placed block of one of the shape's fluids changes. See
-    /// [FluidNeighborCallback] for the callback contract. Ordering and non-fluid shapes are as in [#onFluidContact].
+    /// [FluidNeighborCallback] for the callback contract. Skipped with a warning for a non-fluid shape.
     public ShapeEdit onFluidNeighborChange(FluidNeighborCallback callback) {
         Objects.requireNonNull(callback, "callback must not be null");
         registry.enqueueShapeOp(modid, name, "attach fluid neighbor callback to shape", shape -> {

@@ -13,7 +13,7 @@ import net.minecraftforge.fluids.FluidStack;
 /// All registration happens inside a handler for [MaterialRegistrationEvent], which MaterialLib fires during
 /// its preInit: declaring shapes through the shape builders and register methods, creating materials and
 /// families through [#newMaterial] and [#newFamily], altering ones belonging to other mods through
-/// [#editMaterial], [#editFamily] and [#editShape], and registering shape consumers through
+/// [#editMaterial], [#editFamily], and [#editShape], and registering shape consumers through
 /// [#registerShapeConsumer] and [#registerPostInitShapeConsumer]. The registries then resolve, still within
 /// MaterialLib's preInit, so mods depending on materiallib read the contents from their own preInit onwards. The one
 /// exception is [#registerShapeWithGame], which a mod calls from its own preInit for each of its owned shapes.

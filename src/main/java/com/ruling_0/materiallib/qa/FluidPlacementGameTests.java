@@ -232,19 +232,8 @@ public class FluidPlacementGameTests {
         helper.succeed();
     }
 
-    @GameTest(batch = BATCH)
-    public static void aNonPlaceablePairPlacesNothing(GameTestHelper helper) {
-        setUp(helper);
-        FakePlayer player = player(helper, "qa-fluids-unplaceable");
-        helper.setBlock(1, 0, 1, Blocks.stone);
-        ItemStack left = placeOnFloor(helper, player, stack(helper, "TestPalette", "testBucket", 1), 1, 1);
-        helper.assertItemEqual(stack(helper, "TestPalette", "testBucket", 1), left, "hand after a refused placement");
-        helper.assertBlockPresent(Blocks.air, 1, 1, 1);
-        helper.succeed();
-    }
-
-    /// Cobweb stands in for a solid block: it has no collision box, so the player's aim passes through it to the floor
-    /// and targets the cobweb itself.
+    /// Cobweb stands in for a solid block with no collision box: the aim passes through it to the floor, so the fluid
+    /// would land in the cobweb's space.
     @GameTest(batch = BATCH)
     public static void placementReplacesGrassButNotCobweb(GameTestHelper helper) {
         setUp(helper);

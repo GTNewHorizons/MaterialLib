@@ -277,6 +277,17 @@ public class ShapeFluid implements ServedShape {
         neighborCallbacks.add(callback);
     }
 
+    boolean hasCallbacks() {
+        return !contactCallbacks.isEmpty() || !tickCallbacks.isEmpty() || !neighborCallbacks.isEmpty();
+    }
+
+    /// Appends every callback of `declaration` after this shape's own.
+    void addCallbacksFrom(ShapeFluid declaration) {
+        contactCallbacks.addAll(declaration.contactCallbacks);
+        tickCallbacks.addAll(declaration.tickCallbacks);
+        neighborCallbacks.addAll(declaration.neighborCallbacks);
+    }
+
     /// Runs the attached [FluidContactCallback]s in attachment order until one acts, and returns whether one did.
     boolean runContactCallbacks(Material material, World world, int x, int y, int z, Entity entity) {
         return dispatch(contactCallbacks, callback -> callback.onContact(material, world, x, y, z, entity));

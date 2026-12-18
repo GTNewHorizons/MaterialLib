@@ -535,8 +535,8 @@ public final class ShapeRegistry {
         }
     }
 
-    /// Picks each name's owner, folds the merged-away declarations' properties into it, applies the queued
-    /// [ShapeEdit]s, registers the owner's backing object and the item behind each empty container, binds each
+    /// Picks each name's owner, folds the merged-away declarations' properties and callbacks into it, applies the
+    /// queued [ShapeEdit]s, registers the owner's backing object and the item behind each empty container, binds each
     /// shape to the materials that generate it, registers fluids, the blocks of placeable fluids, and the fluid
     /// container mappings, and registers the oredict entries. An owned item or block shape is excepted: its mod
     /// registers its backing object, oredict entries, and container mappings through [#registerShapeWithGame].
@@ -548,7 +548,7 @@ public final class ShapeRegistry {
         requireRegistration("resolve shapes");
         MaterialRegistry.instance().requireResolved("resolve shapes", "");
         assignedOwners = unification.resolve(persistedOwners);
-        unification.mergeProperties();
+        unification.mergeDeclarations();
         pendingOps.drain();
         freezeProperties();
         collectCanonicalShapes();

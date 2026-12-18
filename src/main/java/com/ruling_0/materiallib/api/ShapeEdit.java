@@ -10,8 +10,7 @@ import com.ruling_0.materiallib.MaterialLib;
 /// Unlike a material, a shape is addressed by name alone. Shape names unify across mods into one owner (see
 /// [ShapeUnification]), and an edit applies to that owner. The modid identifies the editor, not the target.
 ///
-/// Callbacks attached here run after those added on the shape's builders, in the order attached; see
-/// [ShapeUnification].
+/// Callbacks attached here run after those added on the shape's builders; see [ShapeUnification] for the order.
 public final class ShapeEdit {
 
     private final ShapeRegistry registry;

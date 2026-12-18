@@ -3,8 +3,6 @@ package com.ruling_0.materiallib.api;
 import java.util.Random;
 
 import net.minecraft.block.Block;
-import net.minecraft.block.material.MapColor;
-import net.minecraft.block.material.MaterialLiquid;
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.IIcon;
@@ -14,19 +12,19 @@ import net.minecraft.world.World;
 import net.minecraftforge.fluids.BlockFluidClassic;
 import net.minecraftforge.fluids.Fluid;
 
+import com.ruling_0.materiallib.FluidKindMaterial;
+
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 
 /// The world block of one placeable material fluid.
 ///
-/// The block takes its Minecraft material from the shape's chosen [FluidBlockKind], and draws the fluid's icons and
+/// The block takes its [FluidKindMaterial] from the shape's chosen [FluidBlockKind], and draws the fluid's icons and
 /// tint. A [ShapeFluid] subclass supplies its own subclass of this block from [ShapeFluid#createBlock].
 ///
 /// The shape's contact, tick, and neighbor callbacks run on the matching event. A subclass overriding one of these
 /// events calls `super` to keep the callbacks.
 public class ShapeFluidBlock extends BlockFluidClassic {
-
-    private static final MaterialLiquid GAS = new MaterialLiquid(MapColor.airColor);
 
     private final ShapeFluid shape;
     private final Material material;
@@ -40,9 +38,9 @@ public class ShapeFluidBlock extends BlockFluidClassic {
 
     private static net.minecraft.block.material.Material minecraftMaterial(FluidBlockKind kind) {
         return switch (kind) {
-            case WATER -> net.minecraft.block.material.Material.water;
-            case LAVA -> net.minecraft.block.material.Material.lava;
-            case GAS -> GAS;
+            case WATER -> FluidKindMaterial.WATER;
+            case LAVA -> FluidKindMaterial.LAVA;
+            case GAS -> FluidKindMaterial.GAS;
         };
     }
 

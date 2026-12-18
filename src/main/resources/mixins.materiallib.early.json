@@ -1,0 +1,10 @@
+{
+  "required": true,
+  "minVersion": "0.8.3-GTNH",
+  "mixinextras": {"minVersion": "0.5.0"},
+  "package": "com.ruling_0.materiallib.mixins.early",
+  "refmap": "mixins.materiallib.refmap.json",
+  "target": "@env(DEFAULT)",
+  "compatibilityLevel": "JAVA_8",
+  "injectors": {"defaultRequire": 1}
+}

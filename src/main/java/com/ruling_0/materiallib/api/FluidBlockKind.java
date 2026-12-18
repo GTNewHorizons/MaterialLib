@@ -1,9 +1,8 @@
 package com.ruling_0.materiallib.api;
 
-/// How a placed fluid behaves, through the vanilla block material each kind picks.
+/// How a placed fluid acts on entities.
 ///
-/// Vanilla keys world behavior on that material as well as entity behavior. A [#WATER] kind block hydrates farmland and
-/// reacts with lava as water does, and vanilla treats a [#GAS] kind block as neither water nor lava.
+/// Only entities see the vanilla liquid a kind mimics; see [com.ruling_0.materiallib.FluidKindMaterial].
 public enum FluidBlockKind {
 
     /// Entities swim, are pushed by the current, and drown. Burning entities are put out.

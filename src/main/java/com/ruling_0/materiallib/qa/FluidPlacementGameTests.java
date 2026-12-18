@@ -1,7 +1,6 @@
 package com.ruling_0.materiallib.qa;
 
 import net.minecraft.block.Block;
-import net.minecraft.block.material.Material;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.passive.EntityPig;
 import net.minecraft.init.Blocks;
@@ -22,6 +21,7 @@ import com.gtnewhorizons.horizonqa.api.TestPos;
 import com.gtnewhorizons.horizonqa.api.annotation.GameTest;
 import com.gtnewhorizons.horizonqa.api.annotation.GameTestHolder;
 import com.ruling_0.materiallib.Config;
+import com.ruling_0.materiallib.FluidKindMaterial;
 import com.ruling_0.materiallib.MaterialLib;
 import com.ruling_0.materiallib.api.ShapeFluidBlock;
 import com.ruling_0.materiallib.api.StackResolver;
@@ -155,8 +155,23 @@ public class FluidPlacementGameTests {
     /// The block of TestGold's testGas: water kind, with no vanilla bucket form.
     private static Block waterKindGas(GameTestHelper helper) {
         Block gold = fluidBlock(stack(helper, "TestGold", "testCanister", 1));
-        helper.assertSame(Material.water, gold.getMaterial(), "TestGold's testGas block material");
+        helper.assertSame(FluidKindMaterial.WATER, gold.getMaterial(), "TestGold's testGas block material");
         return gold;
+    }
+
+    /// A glass bottle used on a water-kind source stays empty, while a pig standing in it swims.
+    @GameTest(batch = BATCH)
+    public static void aWaterKindSourceIsWaterOnlyToEntities(GameTestHelper helper) {
+        setUp(helper);
+        FakePlayer player = player(helper, "qa-fluids-bottle");
+        Block gold = waterKindGas(helper);
+        helper.setBlock(1, 1, 1, gold, 0);
+        ItemStack left = use(helper, player, new ItemStack(Items.glass_bottle), 1.5, 3.5, 1.5, 0, LOOK_DOWN);
+        helper.assertItemEqual(new ItemStack(Items.glass_bottle), left, "bottle after use on a water-kind source");
+        EntityPig pig = helper.spawnEntity(new EntityPig(helper.getWorld()), 1.5, 1, 1.5);
+        helper.afterTest(pig::setDead);
+        helper.assertTrue(pig.handleWaterMovement(), "a pig in a water-kind source is not in water");
+        helper.succeed();
     }
 
     @GameTest(batch = BATCH)

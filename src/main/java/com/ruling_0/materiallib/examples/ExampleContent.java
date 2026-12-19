@@ -84,6 +84,7 @@ public final class ExampleContent {
 
         Shape testFluid = MaterialLibAPI.newFluidShape(MaterialLib.MODID, "test")
             .localizationFormatKey("format.materiallib.test")
+            .configureFluid((material, fluid) -> fluid.setDensity(2000))
             .behavior((material, fluid) -> "TestGold".equals(material.getName()) ? FluidBehavior.MOLTEN :
                 FluidBehaviorChooser.DEFAULT.choose(material, fluid))
             .onFluidContact((material, world, x, y, z, entity) -> {

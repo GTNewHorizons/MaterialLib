@@ -48,7 +48,7 @@ final class FluidPlacement {
         if (target.isSolid()) return false;
         FluidBehavior behavior = block.getBehavior();
         if (behavior.isVaporizedOnPlacement(world, x, y, z)) {
-            vaporize(world, x, y, z, behavior);
+            fizz(world, x, y, z, behavior.getSound(FluidBehavior.Sound.VAPORIZE));
             return true;
         }
         if (!world.isRemote && !target.isLiquid()) world.func_147480_a(x, y, z, true);
@@ -57,9 +57,8 @@ final class FluidPlacement {
         return true;
     }
 
-    /// Plays the smoke and sound vanilla plays for water emptied in the Nether.
-    private static void vaporize(World world, int x, int y, int z, FluidBehavior behavior) {
-        String sound = behavior.getSound(FluidBehavior.Sound.VAPORIZE);
+    /// Plays vanilla's fizz at the given position: `sound`, when not null, and a puff of large smoke.
+    static void fizz(World world, int x, int y, int z, String sound) {
         if (sound != null) {
             world.playSoundEffect(x + 0.5, y + 0.5, z + 0.5, sound, 0.5F,
                 2.6F + (world.rand.nextFloat() - world.rand.nextFloat()) * 0.8F);

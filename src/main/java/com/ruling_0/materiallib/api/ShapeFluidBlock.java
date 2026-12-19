@@ -4,16 +4,19 @@ import java.util.Objects;
 import java.util.Random;
 
 import net.minecraft.block.Block;
+import net.minecraft.block.BlockLiquid;
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.IIcon;
 import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
 
+import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.BlockFluidClassic;
 import net.minecraftforge.fluids.Fluid;
 
 import com.ruling_0.materiallib.FluidBlockMaterial;
+import com.ruling_0.materiallib.FluidHooks;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -22,6 +25,9 @@ import cpw.mods.fml.relauncher.SideOnly;
 ///
 /// The block acts as the shape's chosen [FluidBehavior] says, and draws the fluid's icons and tint. A [ShapeFluid]
 /// subclass supplies its own subclass of this block from [ShapeFluid#createBlock].
+///
+/// Placed fluids and vanilla water and lava flow into each other by Forge's density rule, with the densities of Forge's
+/// `water` and `lava` fluids: the denser one flows into the other, and equal densities stop.
 ///
 /// The shape's contact, tick, and neighbor callbacks run on the matching event. A subclass overriding one of these
 /// events calls `super` to keep the callbacks.
@@ -82,9 +88,62 @@ public class ShapeFluidBlock extends BlockFluidClassic {
     }
 
     @Override
+    public boolean canDisplace(IBlockAccess world, int x, int y, int z) {
+        Block block = world.getBlock(x, y, z);
+        if (block instanceof BlockLiquid) return density > FluidHooks.vanillaDensity(block);
+        return super.canDisplace(world, x, y, z);
+    }
+
+    @Override
+    public boolean displaceIfPossible(World world, int x, int y, int z) {
+        Block block = world.getBlock(x, y, z);
+        if (block instanceof BlockLiquid) return density > FluidHooks.vanillaDensity(block);
+        return super.displaceIfPossible(world, x, y, z);
+    }
+
+    @Override
+    public void onBlockAdded(World world, int x, int y, int z) {
+        if (!react(world, x, y, z)) super.onBlockAdded(world, x, y, z);
+    }
+
+    @Override
     public void onNeighborBlockChange(World world, int x, int y, int z, Block neighbor) {
         if (shape.runNeighborCallbacks(material, world, x, y, z, neighbor)) return;
-        super.onNeighborBlockChange(world, x, y, z, neighbor);
+        if (!react(world, x, y, z)) super.onNeighborBlockChange(world, x, y, z, neighbor);
+    }
+
+    /// Hardens this block, or the fluids touching it, where one's behavior reacts with the other's; see
+    /// [FluidBehavior#getReaction]. As vanilla lava, a fluid does not react with the fluid it flows into. Returns
+    /// whether this block hardened.
+    private boolean react(World world, int x, int y, int z) {
+        if (world.isRemote) return false;
+        for (ForgeDirection side : ForgeDirection.VALID_DIRECTIONS) {
+            int nx = x + side.offsetX, ny = y + side.offsetY, nz = z + side.offsetZ;
+            Block neighbor = world.getBlock(nx, ny, nz);
+            FluidBehavior other = neighbor == this ? null : FluidBehavior.of(neighbor);
+            if (other == null) continue;
+            if (side.offsetY != densityDir) {
+                Block own = behavior.getReaction(other, world.getBlockMetadata(x, y, z) == 0);
+                if (own != null) {
+                    harden(world, x, y, z, own);
+                    return true;
+                }
+            }
+            if (-side.offsetY != flowDirection(neighbor)) {
+                Block theirs = other.getReaction(behavior, world.getBlockMetadata(nx, ny, nz) == 0);
+                if (theirs != null) harden(world, nx, ny, nz, theirs);
+            }
+        }
+        return false;
+    }
+
+    private static int flowDirection(Block fluid) {
+        return fluid instanceof ShapeFluidBlock placed ? placed.densityDir : -1;
+    }
+
+    private static void harden(World world, int x, int y, int z, Block result) {
+        world.setBlock(x, y, z, result);
+        FluidPlacement.fizz(world, x, y, z, "random.fizz");
     }
 
     @Override

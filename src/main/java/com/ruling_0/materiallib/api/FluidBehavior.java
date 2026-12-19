@@ -1,8 +1,11 @@
 package com.ruling_0.materiallib.api;
 
+import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Predicate;
 
 import net.minecraft.block.Block;
 import net.minecraft.entity.Entity;
@@ -37,7 +40,8 @@ public class FluidBehavior {
 
     /// Vanilla lava: entities swim slowly and burn.
     public static final FluidBehavior LAVA = builder("lava").pushes(false).drag(0.5).drowns(false).burns()
-        .pathType(PathType.LAVA).swimSounds(false).fog(0x991900, 2.0F).lightOpacity(0).build();
+        .pathType(PathType.LAVA).swimSounds(false).fog(0x991900, 2.0F).lightOpacity(0)
+        .reactsWith(FluidBehavior::isWater, Blocks.obsidian, Blocks.cobblestone).build();
 
     /// Moves entities like water, but does not count as water; see [#isWater].
     public static final FluidBehavior LIQUID = builder("liquid").fallDistanceModifier(0).fogDensity(0.1F)
@@ -45,7 +49,8 @@ public class FluidBehavior {
 
     /// Moves entities like lava and burns them.
     public static final FluidBehavior MOLTEN = builder("molten").pushes(false).drag(0.5).drowns(false).burns()
-        .pathType(PathType.LAVA).swimSounds(false).fogDensity(2.0F).lightOpacity(0).build();
+        .pathType(PathType.LAVA).swimSounds(false).fogDensity(2.0F).lightOpacity(0)
+        .reactsWith(FluidBehavior::isWater, Blocks.obsidian, Blocks.cobblestone).build();
 
     /// Does not touch entities.
     public static final FluidBehavior GAS = builder("gas").swims(false).pushes(false).drowns(false)
@@ -89,6 +94,7 @@ public class FluidBehavior {
     private final float fogDensity;
     private final String overlay;
     private final int lightOpacity;
+    private final List<Reaction> reactions;
 
     protected FluidBehavior(Builder builder) {
         name = builder.name;
@@ -112,6 +118,7 @@ public class FluidBehavior {
         fogDensity = builder.fogDensity;
         overlay = builder.overlay;
         lightOpacity = builder.lightOpacity;
+        reactions = List.copyOf(builder.reactions);
     }
 
     /// Starts a behavior with the defaults listed on [Builder].
@@ -254,10 +261,24 @@ public class FluidBehavior {
     /// The light levels lost by light passing through the fluid's block. Read once, when the block is created.
     public int getLightOpacity() { return lightOpacity; }
 
+    /// The block the fluid turns into where it touches a fluid of behavior `other`: as a source block when `source` is
+    /// true, and as a flowing block otherwise. Null when it does not react.
+    ///
+    /// A placed fluid applies the reactions of its own behavior and of each fluid touching it, so vanilla lava touching
+    /// a placed water fluid hardens as it does against vanilla water.
+    public Block getReaction(FluidBehavior other, boolean source) {
+        for (Reaction reaction : reactions) {
+            if (reaction.other().test(other)) return source ? reaction.source() : reaction.flowing();
+        }
+        return null;
+    }
+
     @Override
     public String toString() {
         return "FluidBehavior[" + name + "]";
     }
+
+    private record Reaction(Predicate<FluidBehavior> other, Block source, Block flowing) {}
 
     /// Builds a [FluidBehavior]. The defaults describe a plain liquid that does not count as water. Entities swim in
     /// it, are pushed by its flow, and drown in it, and it dims light as water does.
@@ -284,6 +305,7 @@ public class FluidBehavior {
         private float fogDensity = -1;
         private String overlay;
         private int lightOpacity = 3;
+        private final List<Reaction> reactions = new ArrayList<>();
 
         protected Builder(String name) {
             this.name = Objects.requireNonNull(name, "name must not be null");
@@ -394,6 +416,14 @@ public class FluidBehavior {
         /// Sets the light levels lost by light passing through the fluid. Vanilla water takes 3, and lava 0.
         public Builder lightOpacity(int opacity) {
             lightOpacity = opacity;
+            return this;
+        }
+
+        /// Makes the fluid turn into `source` as a source block, and into `flowing` as a flowing block, where it
+        /// touches a fluid whose behavior passes `other`. A null block leaves that form unchanged. The first reaction
+        /// added that matches applies.
+        public Builder reactsWith(Predicate<FluidBehavior> other, Block source, Block flowing) {
+            reactions.add(new Reaction(Objects.requireNonNull(other, "other must not be null"), source, flowing));
             return this;
         }
 

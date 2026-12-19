@@ -4,12 +4,15 @@ import java.util.Random;
 import java.util.function.Predicate;
 
 import net.minecraft.block.Block;
+import net.minecraft.block.material.Material;
 import net.minecraft.entity.Entity;
 import net.minecraft.init.Blocks;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
+
+import net.minecraftforge.fluids.FluidRegistry;
 
 import com.ruling_0.materiallib.api.FluidBehavior;
 import com.ruling_0.materiallib.api.ShapeFluidBlock;
@@ -103,6 +106,12 @@ public final class FluidHooks {
             case LAVA -> Blocks.lava;
             case OPEN -> Blocks.air;
         };
+    }
+
+    /// The density of vanilla liquid `block` in Forge's fluid registry: lava's for lava, and water's otherwise.
+    public static int vanillaDensity(Block block) {
+        return block.getMaterial() == Material.lava ? FluidRegistry.LAVA.getDensity() :
+            FluidRegistry.WATER.getDensity();
     }
 
     /// Whether a placed fluid whose behavior passes `test` fills any part of `box`.

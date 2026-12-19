@@ -4,6 +4,7 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 
 import net.minecraft.block.Block;
+import net.minecraft.block.material.Material;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.item.EntityBoat;
 import net.minecraft.entity.item.EntityItem;
@@ -331,9 +332,11 @@ public class FluidPlacementGameTests {
         helper.succeed();
     }
 
-    /// Vanilla water walled in on every other side has only the placed source to flow into, and leaves it alone.
+    /// Vanilla liquids and placed fluids flow into each other by Forge's density rule, with vanilla water at 1000 and
+    /// lava at 3000. Walled-in water leaves the denser test fluid alone, which flows into the water but not into lava.
+    /// The rising gas stops at water, which flows down into it.
     @GameTest(batch = BATCH)
-    public static void vanillaWaterDoesNotWashAwayAPlacedFluid(GameTestHelper helper) {
+    public static void placedFluidsAndVanillaLiquidsFlowByDensity(GameTestHelper helper) {
         setUp(helper);
         Block liquid = fluidBlock(helper, "TestIron", "testBucket", FluidBehavior.LIQUID);
         helper.setBlock(1, 0, 2, Blocks.stone);
@@ -347,6 +350,52 @@ public class FluidPlacementGameTests {
         TestPos water = helper.absolute(2, 1, 2);
         Blocks.flowing_water.updateTick(world, water.x(), water.y(), water.z(), world.rand);
         helper.assertBlockPresent(liquid, 0, 1, 1, 2);
+
+        helper.setBlock(1, 1, 1, Blocks.stone);
+        helper.setBlock(1, 1, 3, Blocks.stone);
+        helper.setBlock(0, 1, 2, Blocks.lava, 0);
+        TestPos placed = helper.absolute(1, 1, 2);
+        liquid.updateTick(world, placed.x(), placed.y(), placed.z(), world.rand);
+        helper.assertBlockPresent(liquid, 2, 1, 2);
+        assertSource(helper, Material.lava, 0, 1, 2);
+
+        Block gas = fluidBlock(helper, "TestIron", "testCanister", FluidBehavior.GAS);
+        helper.setBlock(1, 1, 4, gas, 0);
+        helper.setBlock(1, 2, 4, Blocks.flowing_water, 0);
+        TestPos rising = helper.absolute(1, 1, 4);
+        gas.updateTick(world, rising.x(), rising.y(), rising.z(), world.rand);
+        assertSource(helper, Material.water, 1, 2, 4);
+        TestPos above = helper.absolute(1, 2, 4);
+        Blocks.flowing_water.updateTick(world, above.x(), above.y(), above.z(), world.rand);
+        helper.assertSame(Material.water, world.getBlock(rising.x(), rising.y(), rising.z()).getMaterial(),
+            "material below water poured onto the gas");
+        helper.succeed();
+    }
+
+    private static void assertSource(GameTestHelper helper, Material material, int x, int y, int z) {
+        TestPos pos = helper.absolute(x, y, z);
+        World world = helper.getWorld();
+        helper.assertSame(material, world.getBlock(pos.x(), pos.y(), pos.z()).getMaterial(),
+            "material at " + x + "," + y + "," + z);
+        helper.assertEquals(0, world.getBlockMetadata(pos.x(), pos.y(), pos.z()),
+            "metadata at " + x + "," + y + "," + z);
+    }
+
+    /// A molten fluid touching water hardens as lava does: a source into obsidian, and a flowing block into
+    /// cobblestone. A placed water fluid hardens the vanilla lava it touches.
+    @GameTest(batch = BATCH)
+    public static void aMoltenFluidHardensAgainstWaterAsLavaDoes(GameTestHelper helper) {
+        setUp(helper);
+        Block molten = fluidBlock(helper, "TestGold", "testBucket", FluidBehavior.MOLTEN);
+        helper.setBlock(1, 1, 1, molten, 0);
+        helper.setBlock(2, 1, 1, Blocks.water, 0);
+        helper.assertBlockPresent(Blocks.obsidian, 1, 1, 1);
+        helper.setBlock(1, 1, 3, molten, 2);
+        helper.setBlock(2, 1, 3, Blocks.water, 0);
+        helper.assertBlockPresent(Blocks.cobblestone, 1, 1, 3);
+        helper.setBlock(4, 1, 1, Blocks.lava, 0);
+        helper.setBlock(4, 1, 2, waterGas(helper), 0);
+        helper.assertBlockPresent(Blocks.obsidian, 4, 1, 1);
         helper.succeed();
     }
 

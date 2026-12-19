@@ -23,7 +23,8 @@ import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 /// [#overridePath] reskins a single material, outranks every other source, and draws untinted ([#isOverride]).
 /// [#resolvePath] gives the full source order. Without an override base, the base, the numbered layers as one group,
 /// the `_TOP`, and the `_OVERLAY` each come from the first source carrying them, the override location first. Override
-/// parts over other art draw untinted ([#isOverrideLayer]).
+/// parts over other art draw untinted ([#isOverrideLayer]). Every path is tried in [#PREFERRED_DOMAIN] before its own
+/// domain.
 ///
 /// On a palette-enabled instance, a material with a palette png ([PaletteRef]) whose art resolved from a texture set
 /// binds the sprites from [PaletteSprites#bake] in place of the stack. Every layer then reports white from
@@ -45,8 +46,12 @@ final class ShapeIcons {
     /// layer's 1-based number.
     static final String LAYER_SUFFIX = "_LAYER";
 
-    /// The directory holding resource-pack override art inside a material's mod domain; see [#overridePath].
+    /// The directory holding resource-pack override art inside a resource domain; see [#overridePath].
     static final String OVERRIDE_DIR = "mloverrides/";
+
+    /// The resource domain whose file at an icon path outranks the file at the same path in the path's own domain;
+    /// see [TextureSet].
+    static final String PREFERRED_DOMAIN = MaterialLib.MODID;
 
     /// The texture paths of one material's stack, in draw order: the resolved base, the numbered layers above it, the
     /// `_TOP`, and the `_OVERLAY`. `top` and `overlay` are null when the stack lacks that layer.
@@ -143,8 +148,9 @@ final class ShapeIcons {
                 continue;
             }
             int index = material.getIndex();
-            List<String> roots = isOverridePath(path) ? List.of(path) :
-                partRoots(material, shapeNameCandidates, perMaterial);
+            List<String> roots = isOverridePath(path) ?
+                preferredFirst(overridePath(material, path.substring(path.lastIndexOf('/') + 1))) :
+                roots(material, shapeNameCandidates, perMaterial);
             StackPaths stack = discoverStack(path, roots);
             if (isOverridePath(path)) {
                 overrideIndices.add(index);
@@ -262,56 +268,67 @@ final class ShapeIcons {
         return path.startsWith(OVERRIDE_DIR, path.indexOf(':') + 1);
     }
 
+    /// `path` in [#PREFERRED_DOMAIN], then `path` itself. Only `path` when it already lies in that domain. A path
+    /// without a domain lies in `minecraft`.
+    static List<String> preferredFirst(String path) {
+        int colon = path.indexOf(':');
+        String preferred = PREFERRED_DOMAIN + ":" + path.substring(colon + 1);
+        return preferred.equals(path) ? List.of(path) : List.of(preferred, path);
+    }
+
+    /// The first of [#preferredFirst]`(path)` whose texture file exists on the item atlas, or the block atlas when
+    /// `isItem` is false. Null when neither exists.
+    static String preferredExisting(String path, boolean isItem) {
+        for (String candidate : preferredFirst(path)) {
+            if (textureExists(candidate, isItem)) return candidate;
+        }
+        return null;
+    }
+
     /// The icon path of the highest-priority source that carries a name in `shapeNameCandidates` whose texture
     /// file `exists` accepts, or null when every source misses. Sources run in order: the resource-pack override
     /// ([#overridePath]), `perMaterialIconPath` when non-null, [StandardProperties#TEXTURE_SET],
     /// [StandardProperties#FALLBACK_TEXTURE_SETS] in list order, then the texture set and fallbacks of each
-    /// other declaration of the material. Within one source, earlier candidate names win. Source-major order keeps a
-    /// material's own plain-shape texture ahead of a lower source's variant texture.
+    /// other declaration of the material. Each source is tried in [#PREFERRED_DOMAIN] before its own domain. Within
+    /// one source, earlier candidate names win. Source-major order keeps a material's own plain-shape texture ahead of
+    /// a lower source's variant texture.
     static String resolvePath(Material material, List<String> shapeNameCandidates,
                               Function<Material, String> perMaterialIconPath, Predicate<String> exists) {
-        for (String shapeName : shapeNameCandidates) {
-            String override = overridePath(material, shapeName);
-            if (exists.test(override)) return override;
-        }
-        for (String root : sourceRoots(material, shapeNameCandidates, perMaterialIconPath)) {
+        String perMaterial = perMaterialIconPath != null ? perMaterialIconPath.apply(material) : null;
+        for (String root : roots(material, shapeNameCandidates, perMaterial)) {
             if (exists.test(root)) return root;
         }
         return null;
     }
 
-    /// The icon paths that the parts of a stack over a non-override base may sit at, in source order: each candidate
-    /// name's override location, then the [#sourceRoots].
-    private static List<String> partRoots(Material material, List<String> shapeNameCandidates, String perMaterial) {
-        List<String> roots = new ObjectArrayList<>();
-        for (String shapeName : shapeNameCandidates) {
-            roots.add(overridePath(material, shapeName));
-        }
-        roots.addAll(sourceRoots(material, shapeNameCandidates, ignored -> perMaterial));
-        return roots;
-    }
-
-    /// Whether any part of `stack` sits at `root`, which may be null.
+    /// Whether any part of `stack` sits at `root` or at its [#PREFERRED_DOMAIN] counterpart. `root` may be null.
     private static boolean hasPartFrom(StackPaths stack, String root) {
         if (root == null) return false;
-        return stack.base().equals(root) || stack.layers().contains(root + LAYER_SUFFIX + 1) ||
-            Objects.equals(stack.top(), root + TOP_SUFFIX) || Objects.equals(stack.overlay(), root + OVERLAY_SUFFIX);
+        for (String path : preferredFirst(root)) {
+            if (stack.base().equals(path) || stack.layers().contains(path + LAYER_SUFFIX + 1) ||
+                Objects.equals(stack.top(), path + TOP_SUFFIX) ||
+                Objects.equals(stack.overlay(), path + OVERLAY_SUFFIX)) return true;
+        }
+        return false;
     }
 
-    /// The icon paths below the override that `material`'s art may sit at, in source order: `perMaterialIconPath`
-    /// when non-null, then each candidate name in [StandardProperties#TEXTURE_SET], in each
-    /// [StandardProperties#FALLBACK_TEXTURE_SETS] entry, and in the texture set and fallbacks of each other
-    /// declaration of the material.
-    private static List<String> sourceRoots(Material material, List<String> shapeNameCandidates,
-                                            Function<Material, String> perMaterialIconPath) {
-        List<String> roots = new ObjectArrayList<>();
-        String perMaterial = perMaterialIconPath != null ? perMaterialIconPath.apply(material) : null;
-        if (perMaterial != null) roots.add(perMaterial);
-        addSetRoots(roots, material.getProperty(StandardProperties.TEXTURE_SET),
+    /// The icon paths that `material`'s art and the parts of its stack may sit at, in [#resolvePath]'s source order,
+    /// each preceded by its [#PREFERRED_DOMAIN] counterpart.
+    private static List<String> roots(Material material, List<String> shapeNameCandidates, String perMaterial) {
+        List<String> sources = new ObjectArrayList<>();
+        for (String shapeName : shapeNameCandidates) {
+            sources.add(overridePath(material, shapeName));
+        }
+        if (perMaterial != null) sources.add(perMaterial);
+        addSetRoots(sources, material.getProperty(StandardProperties.TEXTURE_SET),
             material.getProperty(StandardProperties.FALLBACK_TEXTURE_SETS), shapeNameCandidates);
         for (MaterialDeclaration other : material.otherDeclarations()) {
-            addSetRoots(roots, other.property(StandardProperties.TEXTURE_SET),
+            addSetRoots(sources, other.property(StandardProperties.TEXTURE_SET),
                 other.property(StandardProperties.FALLBACK_TEXTURE_SETS), shapeNameCandidates);
+        }
+        List<String> roots = new ObjectArrayList<>(sources.size() * 2);
+        for (String source : sources) {
+            roots.addAll(preferredFirst(source));
         }
         return roots;
     }

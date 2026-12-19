@@ -36,6 +36,7 @@ final class EmptyContainerItem extends Item {
     @Override
     @SideOnly(Side.CLIENT)
     public void registerIcons(IIconRegister register) {
-        itemIcon = register.registerIcon(iconPath);
+        String preferred = ShapeIcons.preferredExisting(iconPath, true);
+        itemIcon = register.registerIcon(preferred != null ? preferred : iconPath);
     }
 }

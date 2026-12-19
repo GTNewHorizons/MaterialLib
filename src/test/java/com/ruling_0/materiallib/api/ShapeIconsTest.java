@@ -1,5 +1,8 @@
 package com.ruling_0.materiallib.api;
 
+import static com.ruling_0.materiallib.api.TestIconPaths.NO_LAYERS;
+import static com.ruling_0.materiallib.api.TestIconPaths.NO_OVERRIDE;
+import static com.ruling_0.materiallib.api.TestIconPaths.OWN_DOMAINS;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -20,13 +23,6 @@ import org.junit.jupiter.api.Test;
 /// binds, and the color each layer takes. [ShapeIcons#resolvePath] and [ShapeIcons#ShapeIcons(boolean, Predicate)]
 /// take an existence predicate, so both run headless.
 class ShapeIconsTest {
-
-    /// Accepts every path outside the resource-pack override directories, so a chain test runs with that source
-    /// missing.
-    private static final Predicate<String> NO_OVERRIDE = path -> !ShapeIcons.isOverridePath(path);
-
-    /// Accepts no numbered layer sibling, bounding the layer probe of a test that otherwise accepts every path.
-    private static final Predicate<String> NO_LAYERS = path -> !path.contains(ShapeIcons.LAYER_SUFFIX);
 
     private final MaterialRegistry registry = new MaterialRegistry();
     private final RecordingRegister register = new RecordingRegister();
@@ -147,16 +143,47 @@ class ShapeIconsTest {
             ShapeIcons.resolvePath(material, List.of("gear"), ignored -> null, NO_OVERRIDE));
     }
 
-    /// Pins the pack-facing override path -- the material's modid as the domain, the override directory, the
-    /// material's registry name in its exact case, and the first candidate name -- ahead of a texture set carrying
-    /// the same candidates.
+    /// Pins the pack-facing override path -- the `materiallib` domain, the override directory, the material's
+    /// registry name in its exact case, and the first candidate name -- ahead of a texture set carrying the same
+    /// candidates.
     @Test
     void anOverrideBeatsTheTextureSetAtItsPackFacingPath() {
         Material material = declareMaterial("testmod", "Testiron", setA, List.of());
         registry.resolve();
 
-        assertEquals("testmod:mloverrides/Testiron/gear_x",
+        assertEquals("materiallib:mloverrides/Testiron/gear_x",
             ShapeIcons.resolvePath(material, List.of("gear_x", "gear"), null, path -> true));
+    }
+
+    /// A `materiallib` file outranks the file at the same path in its own domain, but not the file of a higher source
+    /// in that source's own domain.
+    @Test
+    void aPreferredDomainFileOutranksOnlyItsOwnSource() {
+        Material material = declareMaterial("testmod", "Testiron", setA, List.of(setB));
+        registry.resolve();
+        String own = setA.iconPath("gear");
+
+        assertEquals("materiallib:materials/setA/gear", ShapeIcons.resolvePath(material, List.of("gear"), null,
+            Set.of(own, "materiallib:materials/setA/gear")::contains));
+        assertEquals(own, ShapeIcons.resolvePath(material, List.of("gear"), null,
+            Set.of(own, "materiallib:materials/setB/gear")::contains));
+    }
+
+    /// A pack override in the `materiallib` domain binds as an override and takes its parts from that location.
+    @Test
+    void aPackOverrideBindsWithItsOwnParts() {
+        Material material = declareMaterial("testmod", "Testiron", setA, List.of());
+        registry.resolve();
+        String override = "materiallib:mloverrides/Testiron/gear";
+        Set<String> art = Set.of(override, override + ShapeIcons.OVERLAY_SUFFIX, setA.iconPath("gear"));
+        int index = material.getIndex();
+
+        ShapeIcons icons = new ShapeIcons(true, art::contains);
+        icons.bind(register, new Material[] { material }, "gear");
+
+        assertTrue(icons.isOverride(index));
+        assertEquals(2, icons.layerCount(index));
+        assertSame(register.registered.get(override + ShapeIcons.OVERLAY_SUFFIX), icons.layer(index, 1));
     }
 
     /// A resource-pack override outranks a per-material icon path.
@@ -166,7 +193,7 @@ class ShapeIconsTest {
         registry.resolve();
 
         assertEquals(ShapeIcons.overridePath(material, "gear"), ShapeIcons.resolvePath(material, List.of("gear"),
-            ignored -> "testmod:custom/iron_gear", path -> true));
+            ignored -> "testmod:custom/iron_gear", OWN_DOMAINS));
     }
 
     /// An override supplies its own `_OVERLAY` layer or none: a missing sibling binds no overlay even when the

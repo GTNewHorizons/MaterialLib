@@ -35,10 +35,14 @@ import cpw.mods.fml.common.registry.GameRegistry;
 /// TestGold also generate the testGas fluid shape and its testCanister container, and their fluids are placeable.
 /// TestGold's fluids show the fluid callbacks and chosen behaviors: its test fluid is molten, and its testGas is water.
 ///
-/// TestPalette colors the test art through `palettes/TestPalette.png`. Its ingot2, whose `_OVERLAY` animates on its own
-/// timeline, shows a stack drawn in passes. Every other TestPalette shape is flattened into one sprite, and its fluid
-/// still tints from TINT.
+/// The materials and their art use the `matlibexamples` domain, keeping the `materiallib` domain free for resource
+/// packs (see [TextureSet]). TestPalette colors the test art through `palettes/TestPalette.png`. Its ingot2, whose
+/// `_OVERLAY` animates on its own timeline, shows a stack drawn in passes. Every other TestPalette shape is flattened
+/// into one sprite, and its fluid still tints from TINT.
 public final class ExampleContent {
+
+    /// The modid of the example materials and the domain of their art.
+    static final String DOMAIN = "matlibexamples";
 
     /// The base texture testOre's `stone` variant draws under its tinted material icon. Must name a texture the
     /// 1.7.10 vanilla jar ships, with no `blocks/` segment (that folder is implicit in block icon identifiers).
@@ -53,7 +57,7 @@ public final class ExampleContent {
     }
 
     private static void register() {
-        TextureSet test = TextureSet.of(MaterialLib.MODID, "test");
+        TextureSet test = TextureSet.of(DOMAIN, "test");
 
         Shape testGear = MaterialLibAPI.newItemShape(MaterialLib.MODID, "testGear")
             .localizationFormatKey("format.materiallib.testGear")
@@ -126,14 +130,14 @@ public final class ExampleContent {
 
         Family testFamily = MaterialLibAPI.newFamily(MaterialLib.MODID, "Test").generateShape(testFrame).build();
 
-        MaterialLibAPI.newMaterial(MaterialLib.MODID, "TestIron", test)
+        MaterialLibAPI.newMaterial(DOMAIN, "TestIron", test)
             .addToFamily(testFamily)
             .generateShapes(testGear, ingot, block, testFluid, testBucket, testOre, ingot2, testGas, testCanister)
             .setPlaceable(testFluid, true).setPlaceable(testGas, true)
             .addTooltip("Iron strong")
             .build();
 
-        MaterialLibAPI.newMaterial(MaterialLib.MODID, "TestGold", test)
+        MaterialLibAPI.newMaterial(DOMAIN, "TestGold", test)
             .addToFamily(testFamily)
             .setTint(0xFFFFD700).setLayerTints(0xFF00D0D3, 0xFF6F00D1)
             .setProperty(StandardProperties.EMISSIVE, true)
@@ -142,7 +146,7 @@ public final class ExampleContent {
             .addTooltip("Shiny gold", "so shiny")
             .build();
 
-        MaterialLibAPI.newMaterial(MaterialLib.MODID, "TestPalette", test)
+        MaterialLibAPI.newMaterial(DOMAIN, "TestPalette", test)
             .addToFamily(testFamily)
             .setTint(0xFF4488FF)
             .generateShapes(testGear, ingot, block, testFluid, testBucket, testOre, ingot2)

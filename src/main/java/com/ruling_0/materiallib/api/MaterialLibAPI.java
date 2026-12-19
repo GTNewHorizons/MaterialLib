@@ -202,6 +202,11 @@ public final class MaterialLibAPI {
         return ShapeRegistry.instance().getFluidStack(material, shape, amount);
     }
 
+    /// Same as [#getFluidStack(Material, Shape, int)], but null when `material` is null or does not generate `shape`.
+    public static FluidStack findFluidStack(Material material, Shape shape, int amount) {
+        return material == null ? null : ShapeRegistry.instance().findFluidStack(material, shape, amount);
+    }
+
     /// Queues changes to a material registered by any mod; see [MaterialEdit].
     public static MaterialEdit editMaterial(String modid, String name) {
         return MaterialRegistry.instance().editMaterial(modid, name);

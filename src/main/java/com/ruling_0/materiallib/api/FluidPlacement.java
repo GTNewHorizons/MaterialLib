@@ -39,14 +39,39 @@ final class FluidPlacement {
     }
 
     /// Places the fluid of `filled` at the given position when `filled` holds a placeable material fluid and the
-    /// position holds no solid block. Returns whether it placed.
+    /// position holds no solid block. Returns whether it placed. A fluid whose behavior vaporizes it there only plays
+    /// the
+    /// vaporize effect, and counts as placed.
     static boolean place(World world, int x, int y, int z, ItemStack filled) {
         FluidStack fluid = FluidContainerRegistry.getFluidForFilledItem(filled);
         if (fluid == null || !(fluid.getFluid().getBlock() instanceof ShapeFluidBlock block)) return false;
         net.minecraft.block.material.Material target = world.getBlock(x, y, z).getMaterial();
         if (target.isSolid()) return false;
+        FluidBehavior behavior = block.getBehavior();
+        if (behavior.isVaporizedOnPlacement(world, x, y, z)) {
+            vaporize(world, x, y, z, behavior);
+            return true;
+        }
         if (!world.isRemote && !target.isLiquid()) world.func_147480_a(x, y, z, true);
-        return world.setBlock(x, y, z, block, 0, 3);
+        if (!world.setBlock(x, y, z, block, 0, 3)) return false;
+        playSound(world, x, y, z, behavior.getSound(FluidBehavior.Sound.BUCKET_EMPTY));
+        return true;
+    }
+
+    /// The smoke and sound vanilla plays for water emptied in the Nether.
+    private static void vaporize(World world, int x, int y, int z, FluidBehavior behavior) {
+        String sound = behavior.getSound(FluidBehavior.Sound.VAPORIZE);
+        if (sound != null) {
+            world.playSoundEffect(x + 0.5, y + 0.5, z + 0.5, sound, 0.5F,
+                2.6F + (world.rand.nextFloat() - world.rand.nextFloat()) * 0.8F);
+        }
+        for (int i = 0; i < 8; i++) {
+            world.spawnParticle("largesmoke", x + Math.random(), y + Math.random(), z + Math.random(), 0, 0, 0);
+        }
+    }
+
+    private static void playSound(World world, int x, int y, int z, String sound) {
+        if (sound != null) world.playSoundEffect(x + 0.5, y + 0.5, z + 0.5, sound, 1.0F, 1.0F);
     }
 
     /// Picks up the placeable material fluid source at the given position, hit on `side`, when the player may mine and
@@ -68,6 +93,7 @@ final class FluidPlacement {
         if (filled == null || !(filled.getItem() instanceof ShapeFluidInContainer container)) return null;
         if (!container.placesFluid()) return null;
         world.setBlockToAir(x, y, z);
+        playSound(world, x, y, z, fluidBlock.getBehavior().getSound(FluidBehavior.Sound.BUCKET_FILL));
         return filled;
     }
 

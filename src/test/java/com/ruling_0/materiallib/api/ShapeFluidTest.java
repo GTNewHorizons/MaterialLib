@@ -31,14 +31,14 @@ class ShapeFluidTest {
     }
 
     @Test
-    void aBlockKindChooserReplacesTheDefaultRule() {
+    void aBehaviorChooserReplacesTheDefaultRule() {
         Material iron = registry.newMaterial("examplemod", "TestIron", texture).build();
         registry.resolve();
         Fluid hot = new Fluid("molten.testiron").setTemperature(1800);
-        ShapeFluid tame = new ShapeFluid("examplemod", "molten", null, null, null,
-            (material, fluid) -> FluidBlockKind.WATER, null);
+        ShapeFluid tame = new ShapeFluid("examplemod", "molten");
+        tame.setProperty(StandardProperties.FLUID_BEHAVIOR, (material, fluid) -> FluidBehavior.WATER);
 
-        assertEquals(FluidBlockKind.WATER, tame.blockKind(iron, hot));
+        assertSame(FluidBehavior.WATER, tame.behavior(iron, hot));
     }
 
     @Test

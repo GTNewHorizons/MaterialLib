@@ -8,8 +8,8 @@ import net.minecraft.util.DamageSource;
 import com.ruling_0.materiallib.MaterialLib;
 import com.ruling_0.materiallib.api.EmptyContainerHandle;
 import com.ruling_0.materiallib.api.Family;
-import com.ruling_0.materiallib.api.FluidBlockKind;
-import com.ruling_0.materiallib.api.FluidBlockKindChooser;
+import com.ruling_0.materiallib.api.FluidBehavior;
+import com.ruling_0.materiallib.api.FluidBehaviorChooser;
 import com.ruling_0.materiallib.api.MaterialLibAPI;
 import com.ruling_0.materiallib.api.MaterialRegistrationEvent;
 import com.ruling_0.materiallib.api.Shape;
@@ -33,7 +33,7 @@ import cpw.mods.fml.common.registry.GameRegistry;
 /// shapeless recipe per material crafting its ingot into its gear, and lang overrides on TestGold show per-pair display
 /// names. TestGold is emissive and testOre sets emissive layers, so TestGold's testOre icon glows. TestIron and
 /// TestGold also generate the testGas fluid shape and its testCanister container, and their fluids are placeable.
-/// TestGold's fluids show the fluid callbacks and a chosen block kind.
+/// TestGold's fluids show the fluid callbacks and chosen behaviors: its test fluid is molten, and its testGas is water.
 ///
 /// TestPalette colors the test art through `palettes/TestPalette.png`. Its ingot2, whose `_OVERLAY` animates on its own
 /// timeline, shows a stack drawn in passes. Every other TestPalette shape is flattened into one sprite, and its fluid
@@ -84,6 +84,8 @@ public final class ExampleContent {
 
         Shape testFluid = MaterialLibAPI.newFluidShape(MaterialLib.MODID, "test")
             .localizationFormatKey("format.materiallib.test")
+            .behavior((material, fluid) -> "TestGold".equals(material.getName()) ? FluidBehavior.MOLTEN :
+                FluidBehaviorChooser.DEFAULT.choose(material, fluid))
             .onFluidContact((material, world, x, y, z, entity) -> {
                 if (!"TestGold".equals(material.getName())) return false;
                 entity.attackEntityFrom(DamageSource.inFire, 1.0F);
@@ -102,8 +104,8 @@ public final class ExampleContent {
         Shape testGas = MaterialLibAPI.newFluidShape(MaterialLib.MODID, "testGas")
             .localizationFormatKey("format.materiallib.testGas")
             .configureFluid((material, fluid) -> fluid.setGaseous(true).setDensity(-1000))
-            .blockKind((material, fluid) -> "TestGold".equals(material.getName()) ? FluidBlockKind.WATER :
-                FluidBlockKindChooser.DEFAULT.choose(material, fluid))
+            .behavior((material, fluid) -> "TestGold".equals(material.getName()) ? FluidBehavior.WATER :
+                FluidBehaviorChooser.DEFAULT.choose(material, fluid))
             .onFluidTick((material, world, x, y, z, random) -> {
                 boolean gilds = "TestGold".equals(material.getName()) &&
                     world.getBlock(x, y - 1, z) == Blocks.iron_block;

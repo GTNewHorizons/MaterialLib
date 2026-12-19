@@ -57,7 +57,6 @@ public class ShapeFluid implements ServedShape {
     private final FluidNamer namer;
     private final FluidConfigurer configurer;
     private final IconPather iconPather;
-    private final FluidBlockKindChooser kindChooser;
     private final FluidBlockConfigurer blockConfigurer;
 
     private final List<FluidContactCallback> contactCallbacks = new ArrayList<>();
@@ -86,20 +85,19 @@ public class ShapeFluid implements ServedShape {
     /// As [#ShapeFluid(String, String, FluidNamer, FluidConfigurer)], additionally setting this shape's
     /// [IconPather], or null for none; see [#resolveIconPath].
     ShapeFluid(String modid, String name, FluidNamer namer, FluidConfigurer configurer, IconPather iconPather) {
-        this(modid, name, namer, configurer, iconPather, null, null);
+        this(modid, name, namer, configurer, iconPather, null);
     }
 
-    /// As [#ShapeFluid(String, String, FluidNamer, FluidConfigurer)], additionally setting this shape's [IconPather],
-    /// [FluidBlockKindChooser], and [FluidBlockConfigurer]. A null pather sets none, a null chooser defaults to
-    /// [FluidBlockKindChooser#DEFAULT], and a null block configurer performs no extra configuration.
+    /// As [#ShapeFluid(String, String, FluidNamer, FluidConfigurer)], additionally setting this shape's [IconPather]
+    /// and [FluidBlockConfigurer]. A null pather sets none, and a null block configurer performs no extra
+    /// configuration.
     protected ShapeFluid(String modid, String name, FluidNamer namer, FluidConfigurer configurer, IconPather iconPather,
-                         FluidBlockKindChooser kindChooser, FluidBlockConfigurer blockConfigurer) {
+                         FluidBlockConfigurer blockConfigurer) {
         this.modid = Names.validate("fluid shape modid", modid);
         this.name = Names.validate("fluid shape name", name);
         this.namer = namer != null ? namer : FluidNamer.DEFAULT;
         this.configurer = configurer != null ? configurer : NO_OP_CONFIGURER;
         this.iconPather = iconPather;
-        this.kindChooser = kindChooser != null ? kindChooser : FluidBlockKindChooser.DEFAULT;
         this.blockConfigurer = blockConfigurer != null ? blockConfigurer : NO_OP_BLOCK_CONFIGURER;
     }
 
@@ -176,12 +174,6 @@ public class ShapeFluid implements ServedShape {
                 Names.key(modid, name),
                 Names.key(candidate.modid, candidate.name));
         }
-        if (candidate.kindChooser != FluidBlockKindChooser.DEFAULT && candidate.kindChooser != kindChooser) {
-            MaterialLib.LOG.warn(
-                "Fluid shapes {} and {} share a name but set different block kind choosers; only the owner's runs",
-                Names.key(modid, name),
-                Names.key(candidate.modid, candidate.name));
-        }
         if (candidate.blockConfigurer != NO_OP_BLOCK_CONFIGURER && candidate.blockConfigurer != blockConfigurer) {
             MaterialLib.LOG.warn(
                 "Fluid shapes {} and {} share a name but set different block configurers; only the owner's runs",
@@ -255,7 +247,7 @@ public class ShapeFluid implements ServedShape {
                     material.getKey());
                 continue;
             }
-            ShapeFluidBlock block = createBlock(material, fluid, blockKind(material, fluid));
+            ShapeFluidBlock block = createBlock(material, fluid, behavior(material, fluid));
             block.setDensity(flow.blockDensity(fluid.getDensity()));
             block.setQuantaPerBlock(flow.distance());
             blockConfigurer.configure(material, block);
@@ -315,16 +307,17 @@ public class ShapeFluid implements ServedShape {
         return "fluid." + fluidName(material);
     }
 
-    /// The kind of block placed for `material`'s `fluid`, as chosen by this shape's [FluidBlockKindChooser].
-    FluidBlockKind blockKind(Material material, Fluid fluid) {
+    /// The behavior of the block placed for `material`'s `fluid`, as chosen by this shape's
+    /// [StandardProperties#FLUID_BEHAVIOR].
+    FluidBehavior behavior(Material material, Fluid fluid) {
         return Objects.requireNonNull(
-            kindChooser.choose(material, fluid),
-            "block kind chooser of " + this + " returned null for " + material.getKey());
+            getProperty(StandardProperties.FLUID_BEHAVIOR).choose(material, fluid),
+            "fluid behavior chooser of " + this + " returned null for " + material.getKey());
     }
 
     /// Creates the block for `material`'s `fluid`. Subclasses override this to supply their own [ShapeFluidBlock].
-    protected ShapeFluidBlock createBlock(Material material, Fluid fluid, FluidBlockKind kind) {
-        return new ShapeFluidBlock(this, material, fluid, kind);
+    protected ShapeFluidBlock createBlock(Material material, Fluid fluid, FluidBehavior behavior) {
+        return new ShapeFluidBlock(this, material, fluid, behavior);
     }
 
     /// The fluid registered for `material` in this shape, or null when the material does not generate it.

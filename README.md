@@ -35,10 +35,14 @@ a container Shape built with `placesFluid()`. Only containers
 holding one bucket place their fluid. A placed fluid flows by
 its density by default: down when positive, up when negative.
 `FluidShapeBuilder#flow` sets the direction and distance
-instead. What a placed fluid does to entities, such as letting
-them swim or setting them on fire, follows its temperature and
-gas flag by default. `FluidShapeBuilder#blockKind` chooses it
-per Material instead. Behaviors attach through
+instead. How a placed fluid acts on entities and the world,
+such as letting them swim, setting them on fire, or filling
+glass bottles, is its `FluidBehavior`. By default it follows the
+fluid's temperature and gas flag, and no placed fluid is water.
+`FluidShapeBuilder#behavior` chooses it instead, from the
+built-in behaviors or a mod's own. Other mods ask whether a
+block is water through `FluidBehavior.of(...)` and `isWater()`.
+Callbacks attach through
 `onFluidContact`, `onFluidTick`, and `onFluidNeighborChange` on
 the fluid Shape's builder, or on `editShape(...)` for another
 mod's Shape. Each placeable pair registers its block

@@ -1,11 +1,18 @@
 package com.ruling_0.materiallib.qa;
 
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Method;
+
 import net.minecraft.block.Block;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.item.EntityBoat;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.passive.EntityPig;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
+import net.minecraft.pathfinding.PathFinder;
+import net.minecraft.pathfinding.PathPoint;
 import net.minecraft.tileentity.TileEntityDispenser;
 import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.util.Vec3;
@@ -21,11 +28,11 @@ import com.gtnewhorizons.horizonqa.api.TestPos;
 import com.gtnewhorizons.horizonqa.api.annotation.GameTest;
 import com.gtnewhorizons.horizonqa.api.annotation.GameTestHolder;
 import com.ruling_0.materiallib.Config;
-import com.ruling_0.materiallib.FluidKindMaterial;
 import com.ruling_0.materiallib.MaterialLib;
-import com.ruling_0.materiallib.api.ShapeFluidBlock;
+import com.ruling_0.materiallib.api.FluidBehavior;
 import com.ruling_0.materiallib.api.StackResolver;
 
+import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.common.eventhandler.Event;
 import cpw.mods.fml.common.registry.GameRegistry;
 
@@ -42,7 +49,7 @@ public class FluidPlacementGameTests {
     private static final float LOOK_DOWN = 90, LOOK_EAST = -90;
     private static final int FACING_NORTH = 2;
 
-    /// Skips the test unless `registerExamples` is on, and clears the test cell of fluids and dropped items when the
+    /// Skips the test unless `registerExamples` is on, and clears the test cell of liquids and dropped items when the
     /// test ends.
     private static void setUp(GameTestHelper helper) {
         helper.assumeTrue(Config.registerExamples, "registerExamples is off");
@@ -65,7 +72,7 @@ public class FluidPlacementGameTests {
             for (int y = 0; y < CELL_SIZE; y++) {
                 for (int z = 0; z < CELL_SIZE; z++) {
                     TestPos pos = helper.absolute(x, y, z);
-                    if (helper.getWorld().getBlock(pos.x(), pos.y(), pos.z()) instanceof ShapeFluidBlock) {
+                    if (helper.getWorld().getBlock(pos.x(), pos.y(), pos.z()).getMaterial().isLiquid()) {
                         helper.destroyBlock(x, y, z);
                     }
                 }
@@ -152,33 +159,167 @@ public class FluidPlacementGameTests {
         helper.succeed();
     }
 
-    /// The block of TestGold's testGas: water kind, with no vanilla bucket form.
-    private static Block waterKindGas(GameTestHelper helper) {
-        Block gold = fluidBlock(stack(helper, "TestGold", "testCanister", 1));
-        helper.assertSame(FluidKindMaterial.WATER, gold.getMaterial(), "TestGold's testGas block material");
-        return gold;
+    /// The block of `material`'s `shape` fluid, checked to have `behavior`.
+    private static Block fluidBlock(GameTestHelper helper, String material, String shape, FluidBehavior behavior) {
+        Block block = fluidBlock(stack(helper, material, shape, 1));
+        helper.assertSame(behavior, FluidBehavior.of(block), material + ":" + shape + " behavior");
+        return block;
     }
 
-    /// A glass bottle used on a water-kind source stays empty, while a pig standing in it swims.
+    /// The block of TestGold's testGas: water, with no vanilla bucket form.
+    private static Block waterGas(GameTestHelper helper) {
+        return fluidBlock(helper, "TestGold", "testCanister", FluidBehavior.WATER);
+    }
+
+    /// Spawns `entity` at the test-local position, removed when the test ends.
+    private static <T extends Entity> T spawn(GameTestHelper helper, T entity, double x, double y, double z) {
+        T spawned = helper.spawnEntity(entity, x, y, z);
+        helper.afterTest(spawned::setDead);
+        return spawned;
+    }
+
+    /// A glass bottle used on a liquid source stays empty, while a pig in it swims and loses air without getting wet.
     @GameTest(batch = BATCH)
-    public static void aWaterKindSourceIsWaterOnlyToEntities(GameTestHelper helper) {
+    public static void aLiquidSourceIsNotWaterButEntitiesSwimInIt(GameTestHelper helper) {
         setUp(helper);
         FakePlayer player = player(helper, "qa-fluids-bottle");
-        Block gold = waterKindGas(helper);
-        helper.setBlock(1, 1, 1, gold, 0);
+        Block liquid = fluidBlock(helper, "TestIron", "testBucket", FluidBehavior.LIQUID);
+        helper.setBlock(1, 1, 1, liquid, 0);
         ItemStack left = use(helper, player, new ItemStack(Items.glass_bottle), 1.5, 3.5, 1.5, 0, LOOK_DOWN);
-        helper.assertItemEqual(new ItemStack(Items.glass_bottle), left, "bottle after use on a water-kind source");
-        EntityPig pig = helper.spawnEntity(new EntityPig(helper.getWorld()), 1.5, 1, 1.5);
-        helper.afterTest(pig::setDead);
-        helper.assertTrue(pig.handleWaterMovement(), "a pig in a water-kind source is not in water");
+        helper.assertItemEqual(new ItemStack(Items.glass_bottle), left, "bottle after use on a liquid source");
+        EntityPig pig = spawn(helper, new EntityPig(helper.getWorld()), 1.5, 1, 1.5);
+        int air = pig.getAir();
+        pig.onEntityUpdate();
+        helper.assertTrue(pig.isInWater(), "a pig in a liquid source is not swimming");
+        helper.assertFalse(pig.isWet(), "a pig in a liquid source is wet");
+        helper.assertTrue(pig.getAir() < air, "a pig under a liquid source loses no air");
+        helper.succeed();
+    }
+
+    /// TestGold's testGas is water: bottles fill from it, and farmland beside it is hydrated where it dried out
+    /// without it.
+    @GameTest(batch = BATCH)
+    public static void aWaterSourceFillsBottlesAndHydratesFarmland(GameTestHelper helper) {
+        setUp(helper);
+        FakePlayer player = player(helper, "qa-fluids-water");
+        helper.setBlock(1, 1, 1, waterGas(helper), 0);
+        ItemStack left = use(helper, player, new ItemStack(Items.glass_bottle), 1.5, 3.5, 1.5, 0, LOOK_DOWN);
+        helper.assertItemEqual(new ItemStack(Items.potionitem), left, "bottle after use on a water source");
+
+        World world = helper.getWorld();
+        world.getWorldInfo().setRaining(false);
+        helper.setBlock(1, 1, 1, Blocks.air);
+        helper.setBlock(2, 1, 1, Blocks.farmland, 7);
+        TestPos farmland = helper.absolute(2, 1, 1);
+        Blocks.farmland.updateTick(world, farmland.x(), farmland.y(), farmland.z(), world.rand);
+        helper.assertEquals(6, world.getBlockMetadata(farmland.x(), farmland.y(), farmland.z()),
+            "farmland moisture with no water near");
+        helper.setBlock(1, 1, 1, waterGas(helper), 0);
+        Blocks.farmland.updateTick(world, farmland.x(), farmland.y(), farmland.z(), world.rand);
+        helper.assertEquals(7, world.getBlockMetadata(farmland.x(), farmland.y(), farmland.z()), "farmland moisture");
+        helper.succeed();
+    }
+
+    /// A pig falling far into a one-deep liquid pool lands unhurt, as in vanilla water: the pool takes the fall in the
+    /// tick the pig enters it.
+    @GameTest(batch = BATCH)
+    public static void aShallowLiquidPoolBreaksAFall(GameTestHelper helper) {
+        setUp(helper);
+        helper.setBlock(1, 0, 1, Blocks.stone);
+        helper.setBlock(1, 1, 1, fluidBlock(helper, "TestIron", "testBucket", FluidBehavior.LIQUID), 0);
+        EntityPig pig = spawn(helper, new EntityPig(helper.getWorld()), 1.5, 2.05, 1.5);
+        pig.fallDistance = 20;
+        pig.moveEntity(0, -1.2, 0);
+        helper.assertTrue(pig.onGround, "the pig did not land on the pool floor");
+        helper.assertEquals(pig.getMaxHealth(), pig.getHealth(), "health of a pig landing in a liquid pool");
+        helper.succeed();
+    }
+
+    /// TestGold's test fluid is molten: a pig in it catches fire and keeps its air, and mobs path around it as lava.
+    @GameTest(batch = BATCH)
+    public static void aMoltenSourceBurnsAndDoesNotDrown(GameTestHelper helper) {
+        setUp(helper);
+        helper.setBlock(1, 1, 1, fluidBlock(helper, "TestGold", "testBucket", FluidBehavior.MOLTEN), 0);
+        EntityPig pig = spawn(helper, new EntityPig(helper.getWorld()), 1.5, 1, 1.5);
+        int air = pig.getAir();
+        pig.onEntityUpdate();
+        helper.assertTrue(pig.isBurning(), "a pig in a molten source is not burning");
+        helper.assertEquals(air, pig.getAir(), "air of a pig under a molten source");
+        TestPos molten = helper.absolute(1, 1, 1);
+        EntityPig walker = spawn(helper, new EntityPig(helper.getWorld()), 3.5, 1, 3.5);
+        helper.assertEquals(-2,
+            PathFinder.func_82565_a(walker, molten.x(), molten.y(), molten.z(), new PathPoint(1, 1, 1),
+                false, false, true),
+            "path cost of a molten block");
+        helper.succeed();
+    }
+
+    /// A vanilla boat in a water source is lifted, and one in a liquid source is not. The boats are updated without
+    /// joining the world, since Et Futurum replaces vanilla boats that join it.
+    @GameTest(batch = BATCH)
+    public static void aBoatFloatsOnlyWhereTheBehaviorSupportsBoating(GameTestHelper helper) {
+        setUp(helper);
+        helper.setBlock(1, 1, 1, waterGas(helper), 0);
+        helper.setBlock(3, 1, 3, fluidBlock(helper, "TestIron", "testBucket", FluidBehavior.LIQUID), 0);
+        EntityBoat floating = boat(helper, 1.5, 1.3, 1.5);
+        floating.onUpdate();
+        helper.assertTrue(floating.motionY > 0, "a boat in a water source is not lifted");
+        EntityBoat sunk = boat(helper, 3.5, 1.3, 3.5);
+        sunk.onUpdate();
+        helper.assertTrue(sunk.motionY <= 0, "a boat in a liquid source is lifted");
+        helper.succeed();
+    }
+
+    private static EntityBoat boat(GameTestHelper helper, double x, double y, double z) {
+        return new EntityBoat(helper.getWorld(), helper.getOriginX() + x, helper.getOriginY() + y,
+            helper.getOriginZ() + z);
+    }
+
+    /// Et Futurum's boat counts itself in water on a water source, and not on a liquid source.
+    @GameTest(batch = BATCH)
+    public static void anEtFuturumBoatFloatsOnlyWhereTheBehaviorSupportsBoating(GameTestHelper helper) throws Exception {
+        setUp(helper);
+        helper.assumeTrue(Loader.isModLoaded("etfuturum"), "Et Futurum is absent");
+        helper.setBlock(1, 1, 1, waterGas(helper), 0);
+        helper.setBlock(3, 1, 3, fluidBlock(helper, "TestIron", "testBucket", FluidBehavior.LIQUID), 0);
+        Class<?> type = Class.forName("ganymedes01.etfuturum.entities.EntityNewBoat");
+        Method inWater = type.getDeclaredMethod("checkInWater");
+        inWater.setAccessible(true);
+        Constructor<?> create = type.getConstructor(World.class, double.class, double.class, double.class);
+        World world = helper.getWorld();
+        Object floating = create.newInstance(world, helper.getOriginX() + 1.5, helper.getOriginY() + 1.3,
+            helper.getOriginZ() + 1.5);
+        helper.assertTrue((Boolean) inWater.invoke(floating), "an Et Futurum boat on a water source is not in water");
+        Object sunk = create.newInstance(world, helper.getOriginX() + 3.5, helper.getOriginY() + 1.3,
+            helper.getOriginZ() + 3.5);
+        helper.assertFalse((Boolean) inWater.invoke(sunk), "an Et Futurum boat on a liquid source is in water");
+        helper.succeed();
+    }
+
+    /// Vanilla water walled in on every other side has only the placed source to flow into, and leaves it alone.
+    @GameTest(batch = BATCH)
+    public static void vanillaWaterDoesNotWashAwayAPlacedFluid(GameTestHelper helper) {
+        setUp(helper);
+        Block liquid = fluidBlock(helper, "TestIron", "testBucket", FluidBehavior.LIQUID);
+        helper.setBlock(1, 0, 2, Blocks.stone);
+        helper.setBlock(2, 0, 2, Blocks.stone);
+        helper.setBlock(3, 1, 2, Blocks.stone);
+        helper.setBlock(2, 1, 1, Blocks.stone);
+        helper.setBlock(2, 1, 3, Blocks.stone);
+        helper.setBlock(1, 1, 2, liquid, 0);
+        helper.setBlock(2, 1, 2, Blocks.flowing_water, 0);
+        World world = helper.getWorld();
+        TestPos water = helper.absolute(2, 1, 2);
+        Blocks.flowing_water.updateTick(world, water.x(), water.y(), water.z(), world.rand);
+        helper.assertBlockPresent(liquid, 0, 1, 1, 2);
         helper.succeed();
     }
 
     @GameTest(batch = BATCH)
-    public static void aVanillaBucketLeavesAWaterKindSourceAlone(GameTestHelper helper) {
+    public static void aVanillaBucketLeavesAWaterSourceAlone(GameTestHelper helper) {
         setUp(helper);
         FakePlayer player = player(helper, "qa-fluids-vanilla");
-        Block gold = waterKindGas(helper);
+        Block gold = waterGas(helper);
         helper.setBlock(1, 1, 1, gold, 0);
         ItemStack left = use(helper, player, new ItemStack(Items.bucket), 1.5, 3.5, 1.5, 0, LOOK_DOWN);
         helper.assertBlockPresent(gold, 0, 1, 1, 1);
@@ -230,11 +371,12 @@ public class FluidPlacementGameTests {
         helper.succeed();
     }
 
-    /// A dispenser never takes a water-kind block as water: a bucket with no form of the fluid is dropped instead.
+    /// A dispenser never takes a placed water block for vanilla water: a bucket with no form of the fluid is dropped
+    /// instead.
     @GameTest(batch = BATCH)
-    public static void aDispenserDropsABucketAtAWaterKindSource(GameTestHelper helper) {
+    public static void aDispenserDropsABucketAtAWaterSource(GameTestHelper helper) {
         setUp(helper);
-        Block gold = waterKindGas(helper);
+        Block gold = waterGas(helper);
         helper.setBlock(1, 1, 1, gold, 0);
         TileEntityDispenser dispenser = dispense(helper, new ItemStack(Items.bucket));
         helper.assertBlockPresent(gold, 0, 1, 1, 1);
@@ -294,7 +436,7 @@ public class FluidPlacementGameTests {
     @GameTest(batch = BATCH)
     public static void aTickCallbackThatActsLeavesTheFluidFlowing(GameTestHelper helper) {
         setUp(helper);
-        Block gas = waterKindGas(helper);
+        Block gas = waterGas(helper);
         helper.setBlock(1, 1, 1, Blocks.iron_block);
         helper.setBlock(1, 2, 1, gas, 0);
         World world = helper.getWorld();

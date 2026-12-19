@@ -14,7 +14,6 @@ public final class FluidShapeBuilder extends ShapeBuilder<FluidShapeBuilder> {
     private FluidNamer namer;
     private FluidConfigurer configurer;
     private IconPather iconPather;
-    private FluidBlockKindChooser kindChooser;
     private FluidBlockConfigurer blockConfigurer;
     private final List<FluidContactCallback> contactCallbacks = new ArrayList<>();
     private final List<FluidTickCallback> tickCallbacks = new ArrayList<>();
@@ -50,11 +49,16 @@ public final class FluidShapeBuilder extends ShapeBuilder<FluidShapeBuilder> {
         return iconPath((shape, material) -> path);
     }
 
-    /// Sets the rule choosing the [FluidBlockKind] of each placeable material's block, in place of the default; see
-    /// [FluidBlockKindChooser].
-    public FluidShapeBuilder blockKind(FluidBlockKindChooser chooser) {
-        this.kindChooser = Objects.requireNonNull(chooser, "chooser must not be null");
-        return this;
+    /// Sets the [FluidBehavior] of every placeable material's block.
+    public FluidShapeBuilder behavior(FluidBehavior behavior) {
+        Objects.requireNonNull(behavior, "behavior must not be null");
+        return behavior((material, fluid) -> behavior);
+    }
+
+    /// Sets the rule choosing the [FluidBehavior] of each placeable material's block, in place of
+    /// [FluidBehaviorChooser#DEFAULT].
+    public FluidShapeBuilder behavior(FluidBehaviorChooser chooser) {
+        return property(StandardProperties.FLUID_BEHAVIOR, Objects.requireNonNull(chooser, "chooser must not be null"));
     }
 
     /// Sets the callback configuring each created fluid block; see [FluidBlockConfigurer].
@@ -91,7 +95,7 @@ public final class FluidShapeBuilder extends ShapeBuilder<FluidShapeBuilder> {
 
     @Override
     ServedShape create() {
-        ShapeFluid shape = new ShapeFluid(modid, name, namer, configurer, iconPather, kindChooser, blockConfigurer);
+        ShapeFluid shape = new ShapeFluid(modid, name, namer, configurer, iconPather, blockConfigurer);
         contactCallbacks.forEach(shape::addContactCallback);
         tickCallbacks.forEach(shape::addTickCallback);
         neighborCallbacks.forEach(shape::addNeighborCallback);

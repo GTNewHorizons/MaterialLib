@@ -88,6 +88,11 @@ public final class StandardProperties {
     /// How a placed fluid flows, read from a fluid shape. Defaults to [FluidFlow#DEFAULT].
     public static final Property<FluidFlow> FLUID_FLOW = Property.of(MaterialLib.MODID, "fluidFlow", FluidFlow.DEFAULT);
 
+    /// Chooses each placed fluid's [FluidBehavior], read from a fluid shape. Defaults to
+    /// [FluidBehaviorChooser#DEFAULT].
+    public static final Property<FluidBehaviorChooser> FLUID_BEHAVIOR = Property
+        .of(MaterialLib.MODID, "fluidBehavior", FluidBehaviorChooser.DEFAULT);
+
     /// Whether a fluid-in-container shape places its fluid in the world; see [ShapeFluidInContainer].
     public static final Property<Boolean> PLACES_FLUID = Property.of(MaterialLib.MODID, "placesFluid", false);
 

@@ -14,7 +14,7 @@ import com.ruling_0.materiallib.MaterialLib;
 
 /// Helpers for placing material fluids as blocks and picking them back up.
 ///
-/// Placeability is one boolean per material and fluid shape, merged like any other property.
+/// Placeability is a boolean property per material and fluid shape.
 final class FluidPlacement {
 
     private static final ConcurrentHashMap<String, Property<Boolean>> PLACEABLE = new ConcurrentHashMap<>();
@@ -40,8 +40,7 @@ final class FluidPlacement {
 
     /// Places the fluid of `filled` at the given position when `filled` holds a placeable material fluid and the
     /// position holds no solid block. Returns whether it placed. A fluid whose behavior vaporizes it there only plays
-    /// the
-    /// vaporize effect, and counts as placed.
+    /// the vaporize effect, and counts as placed.
     static boolean place(World world, int x, int y, int z, ItemStack filled) {
         FluidStack fluid = FluidContainerRegistry.getFluidForFilledItem(filled);
         if (fluid == null || !(fluid.getFluid().getBlock() instanceof ShapeFluidBlock block)) return false;
@@ -58,7 +57,7 @@ final class FluidPlacement {
         return true;
     }
 
-    /// The smoke and sound vanilla plays for water emptied in the Nether.
+    /// Plays the smoke and sound vanilla plays for water emptied in the Nether.
     private static void vaporize(World world, int x, int y, int z, FluidBehavior behavior) {
         String sound = behavior.getSound(FluidBehavior.Sound.VAPORIZE);
         if (sound != null) {

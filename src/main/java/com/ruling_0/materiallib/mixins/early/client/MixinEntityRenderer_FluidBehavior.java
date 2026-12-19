@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 
-/// Narrows the view with the eyes in a placed fluid entities swim in, as in water; see
+/// Narrows the field of view, as in water, while the player's eyes are in a placed fluid that entities swim in; see
 /// [com.ruling_0.materiallib.api.FluidBehavior#canSwim].
 @Mixin(EntityRenderer.class)
 public abstract class MixinEntityRenderer_FluidBehavior {

@@ -89,8 +89,7 @@ public class ShapeFluid implements ServedShape {
     }
 
     /// As [#ShapeFluid(String, String, FluidNamer, FluidConfigurer)], additionally setting this shape's [IconPather]
-    /// and [FluidBlockConfigurer]. A null pather sets none, and a null block configurer performs no extra
-    /// configuration.
+    /// and [FluidBlockConfigurer]. Either may be null for none.
     protected ShapeFluid(String modid, String name, FluidNamer namer, FluidConfigurer configurer, IconPather iconPather,
                          FluidBlockConfigurer blockConfigurer) {
         this.modid = Names.validate("fluid shape modid", modid);
@@ -149,8 +148,8 @@ public class ShapeFluid implements ServedShape {
         return null;
     }
 
-    /// Logs where `candidate`, a fluid shape unified onto this one, would have named, configured, or chosen block
-    /// kinds for this shape's fluids differently, or configured their blocks differently.
+    /// Logs where `candidate`, a fluid shape unified onto this one, names this shape's fluids differently or sets a
+    /// different fluid or block configurer.
     void logCandidateDivergence(ShapeFluid candidate) {
         try {
             Material diverging = firstNameDivergence(candidate);
@@ -280,17 +279,14 @@ public class ShapeFluid implements ServedShape {
         neighborCallbacks.addAll(declaration.neighborCallbacks);
     }
 
-    /// Runs the attached [FluidContactCallback]s in attachment order until one acts, and returns whether one did.
     boolean runContactCallbacks(Material material, World world, int x, int y, int z, Entity entity) {
         return dispatch(contactCallbacks, callback -> callback.onContact(material, world, x, y, z, entity));
     }
 
-    /// Runs the attached [FluidTickCallback]s in attachment order until one acts, and returns whether one did.
     boolean runTickCallbacks(Material material, World world, int x, int y, int z, Random random) {
         return dispatch(tickCallbacks, callback -> callback.onTick(material, world, x, y, z, random));
     }
 
-    /// Runs the attached [FluidNeighborCallback]s in attachment order until one acts, and returns whether one did.
     boolean runNeighborCallbacks(Material material, World world, int x, int y, int z, Block neighbor) {
         return dispatch(neighborCallbacks, callback -> callback.onNeighborChange(material, world, x, y, z, neighbor));
     }

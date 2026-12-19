@@ -787,7 +787,7 @@ public final class ShapeRegistry {
     }
 
     /// Logs the divergence of each fluid shape that lost the election for `canonical`'s name; see
-    /// [ShapeFluid#logCandidateDivergence]. Runs once served materials are bound, since namer output is per material.
+    /// [ShapeFluid#logCandidateDivergence]. Runs once served materials are bound.
     private void logCandidateDivergence(ShapeFluid canonical) {
         for (Shape candidate : unification.candidatesOf(canonical)) {
             if (candidate != canonical && candidate instanceof ShapeFluid candidateFluid) {

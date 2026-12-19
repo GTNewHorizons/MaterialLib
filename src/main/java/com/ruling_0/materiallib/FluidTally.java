@@ -4,11 +4,11 @@ import net.minecraft.util.Vec3;
 
 import com.ruling_0.materiallib.api.FluidBehavior;
 
-/// What placed material fluids an entity's body touched in its last water check: the volume of the body each
-/// [FluidBehavior] fills, whether any of them burns the entity, and the summed flow of those that push it.
+/// The placed material fluids that touched an entity's body in its last water check. It records the volume of the body
+/// each [FluidBehavior] fills, whether any of them burns the entity, and the summed flow of those that push it.
 ///
-/// The behavior filling the most volume is the body behavior. On a tie, the first tallied wins. Up to four different
-/// behaviors are told apart, and later ones count toward burning and flow only.
+/// The behavior filling the most volume is the body behavior. On a tie, the first tallied wins. Up to [#CAPACITY]
+/// different behaviors are told apart, and later ones count toward burning and flow only.
 public final class FluidTally {
 
     private static final int CAPACITY = 4;
@@ -46,7 +46,7 @@ public final class FluidTally {
     }
 
     /// Ends the water check, electing the body behavior unless vanilla water was found, and clears the volumes and
-    /// burning for the next check.
+    /// burning for the next check. As vanilla water is handled before this can, it overrides.
     public void finish(boolean vanillaWater) {
         body = null;
         burns = burning;

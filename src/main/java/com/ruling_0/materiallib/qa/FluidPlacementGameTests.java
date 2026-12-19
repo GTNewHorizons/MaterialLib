@@ -39,10 +39,7 @@ import cpw.mods.fml.common.registry.GameRegistry;
 import cpw.mods.fml.relauncher.ReflectionHelper;
 
 /// In-world checks of placeable material fluids, run on the fluids registered by
-/// [com.ruling_0.materiallib.examples.ExampleContent].
-///
-/// Placement and pickup go through the container items' right-click and a posted [FillBucketEvent], with a fake player
-/// aiming at a block. Every test is skipped unless `registerExamples` is on.
+/// [com.ruling_0.materiallib.examples.ExampleContent]. Every test is skipped unless `registerExamples` is on.
 @GameTestHolder(MaterialLib.MODID)
 public class FluidPlacementGameTests {
 
@@ -51,8 +48,7 @@ public class FluidPlacementGameTests {
     private static final float LOOK_DOWN = 90, LOOK_EAST = -90;
     private static final int FACING_NORTH = 2;
 
-    /// Skips the test unless `registerExamples` is on, and clears the test cell of liquids and dropped items when the
-    /// test ends.
+    /// Clears the test cell of liquids and dropped items when the test ends.
     private static void setUp(GameTestHelper helper) {
         helper.assumeTrue(Config.registerExamples, "registerExamples is off");
         helper.afterTest(() -> removeLeftovers(helper));
@@ -428,8 +424,8 @@ public class FluidPlacementGameTests {
         helper.succeed();
     }
 
-    /// Cobweb stands in for a solid block with no collision box: the aim passes through it to the floor, so the fluid
-    /// would land in the cobweb's space.
+    /// Cobweb is solid but has no collision box, so the aim reaches the floor and the placement targets the cobweb's
+    /// space.
     @GameTest(batch = BATCH)
     public static void placementReplacesGrassButNotCobweb(GameTestHelper helper) {
         setUp(helper);
@@ -485,7 +481,7 @@ public class FluidPlacementGameTests {
         helper.succeed();
     }
 
-    /// Moves the pig through vanilla entity movement, the path that reaches the contact callback in play.
+    /// Moves the pig with vanilla entity movement, which runs the contact callback as in play.
     @GameTest(batch = BATCH)
     public static void touchingTestGoldHurts(GameTestHelper helper) {
         setUp(helper);

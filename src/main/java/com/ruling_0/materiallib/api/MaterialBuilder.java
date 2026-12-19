@@ -73,13 +73,11 @@ public final class MaterialBuilder {
         return setProperty(StandardProperties.LOCALIZATION_KEY, key);
     }
 
-    /// Marks whether the material's fluid in `fluid` can be placed in the world from a container shape that places
-    /// fluid (see [ShapeFluidInContainer]). The default is false.
+    /// Marks whether the material's fluid in `fluid` can be placed in the world from a placing container; see
+    /// [ShapeFluidInContainer]. Off by default. A fluid from a fluid override is never placeable. Rejects a non-fluid
+    /// shape.
     ///
-    /// Has no effect unless the material generates `fluid` with its own fluid, not one from a fluid override. Rejects a
-    /// non-fluid shape.
-    ///
-    /// Turning a pair off removes its block, and worlds holding that block report it missing on load.
+    /// Turning a pair off removes its block from worlds.
     public MaterialBuilder setPlaceable(Shape fluid, boolean placeable) {
         return setProperty(FluidPlacement.placeableProperty(fluid), placeable);
     }

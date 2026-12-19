@@ -49,7 +49,7 @@ public final class PlacedFluidView {
         return previous + (fog.materiallib$getFogColor1() - previous) * partialTicks;
     }
 
-    /// Vanilla posts the water overlay for any fluid at the eyes that entities swim in. A placed fluid draws its own.
+    /// Replaces the water overlay vanilla shows for a placed fluid at the eyes with the fluid's own.
     @SubscribeEvent
     public void onOverlay(RenderBlockOverlayEvent event) {
         if (event.overlayType != RenderBlockOverlayEvent.OverlayType.WATER) return;
@@ -60,7 +60,8 @@ public final class PlacedFluidView {
         if (texture != null) drawOverlay(event.player, new ResourceLocation(texture), event.renderPartialTicks);
     }
 
-    /// Vanilla's underwater overlay, drawn with `texture`: shifted by the player's rotation, at their brightness.
+    /// Draws `texture` as vanilla draws its underwater overlay: shifted by the player's rotation, at the player's
+    /// brightness.
     private static void drawOverlay(EntityPlayer player, ResourceLocation texture, float partialTicks) {
         Minecraft.getMinecraft().getTextureManager().bindTexture(texture);
         float brightness = player.getBrightness(partialTicks);

@@ -10,8 +10,7 @@ import com.gtnewhorizon.gtnhmixins.IEarlyMixinLoader;
 import cpw.mods.fml.relauncher.FMLLaunchHandler;
 import cpw.mods.fml.relauncher.IFMLLoadingPlugin;
 
-/// Loads MaterialLib's early mixins, which ask a placed material fluid's
-/// [com.ruling_0.materiallib.api.FluidBehavior] wherever vanilla asks whether a block is water or lava.
+/// Loads MaterialLib's early mixins; see [com.ruling_0.materiallib.FluidHooks].
 @IFMLLoadingPlugin.MCVersion("1.7.10")
 public final class MaterialLibCore implements IFMLLoadingPlugin, IEarlyMixinLoader {
 

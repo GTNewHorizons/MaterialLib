@@ -20,9 +20,8 @@ import cpw.mods.fml.relauncher.SideOnly;
 
 /// The world block of one placeable material fluid.
 ///
-/// The block acts as the shape's chosen [FluidBehavior] says, and draws the fluid's icons and tint. Its material is
-/// [FluidBlockMaterial] for every placed fluid. A [ShapeFluid] subclass supplies its own subclass of this block from
-/// [ShapeFluid#createBlock].
+/// The block acts as the shape's chosen [FluidBehavior] says, and draws the fluid's icons and tint. A [ShapeFluid]
+/// subclass supplies its own subclass of this block from [ShapeFluid#createBlock].
 ///
 /// The shape's contact, tick, and neighbor callbacks run on the matching event. A subclass overriding one of these
 /// events calls `super` to keep the callbacks.

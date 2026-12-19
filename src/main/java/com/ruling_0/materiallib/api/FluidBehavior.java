@@ -20,13 +20,12 @@ import com.ruling_0.materiallib.FluidTally;
 /// How a placed material fluid acts on entities, on the world around it, and on the player's view.
 ///
 /// Each [ShapeFluidBlock] has one behavior, chosen per material by the fluid shape's
-/// [StandardProperties#FLUID_BEHAVIOR]. Vanilla treats a placed fluid as water or lava only where its behavior says
-/// so. The block's own material is never vanilla's. A mod asking whether a block is water uses
-/// `FluidBehavior.of(world, x, y, z)` and [#isWater], which also answer for vanilla's own liquids.
+/// [StandardProperties#FLUID_BEHAVIOR]. Vanilla treats a placed fluid as water or lava only where its behavior says so.
+/// To check whether a block counts as water, a mod calls `FluidBehavior.of(world, x, y, z)` and [#isWater], which also
+/// answer for vanilla's own liquids.
 ///
-/// Built with [#builder]. A subclass overrides a getter to vary a property per entity or position. The builder sets
-/// the value each getter returns by default. The Forge [Fluid] keeps density, viscosity, temperature, luminosity,
-/// gaseous, and rarity.
+/// Built with [#builder], which sets the value each getter returns. A subclass overrides a getter to vary a property
+/// per entity or position. Density, viscosity, temperature, luminosity, gaseous, and rarity stay on the Forge [Fluid].
 public class FluidBehavior {
 
     private static final String UNDERWATER_OVERLAY = "textures/misc/underwater.png";
@@ -40,11 +39,11 @@ public class FluidBehavior {
     public static final FluidBehavior LAVA = builder("lava").pushes(false).drag(0.5).drowns(false).burns()
         .pathType(PathType.LAVA).swimSounds(false).fog(0x991900, 2.0F).lightOpacity(0).build();
 
-    /// Moves entities like water, without being water.
+    /// Moves entities like water, but does not count as water; see [#isWater].
     public static final FluidBehavior LIQUID = builder("liquid").fallDistanceModifier(0).fogDensity(0.1F)
         .overlay(UNDERWATER_OVERLAY).build();
 
-    /// Moves entities like lava and burns them, without being lava.
+    /// Moves entities like lava and burns them.
     public static final FluidBehavior MOLTEN = builder("molten").pushes(false).drag(0.5).drowns(false).burns()
         .pathType(PathType.LAVA).swimSounds(false).fogDensity(2.0F).lightOpacity(0).build();
 
@@ -115,7 +114,7 @@ public class FluidBehavior {
         lightOpacity = builder.lightOpacity;
     }
 
-    /// Starts a behavior with the defaults of a plain liquid that is not water.
+    /// Starts a behavior with the defaults listed on [Builder].
     public static Builder builder(String name) {
         return new Builder(name);
     }
@@ -185,8 +184,8 @@ public class FluidBehavior {
         return drag;
     }
 
-    /// Moves `entity` swimming in the fluid. Returns true after moving it, which replaces vanilla's movement step for
-    /// the tick.
+    /// Moves `entity` swimming in the fluid in place of vanilla's movement step for the tick, and returns true. Returns
+    /// false to leave the step to vanilla, as the default does.
     public boolean move(EntityLivingBase entity, float strafe, float forward) {
         return false;
     }
@@ -252,7 +251,7 @@ public class FluidBehavior {
     /// The texture drawn over the screen with the eyes in the fluid, or null for none.
     public String getOverlayTexture() { return overlay; }
 
-    /// The light levels light loses passing through the fluid's block, set on the block when it is made.
+    /// The light levels lost by light passing through the fluid's block. Read once, when the block is created.
     public int getLightOpacity() { return lightOpacity; }
 
     @Override
@@ -260,8 +259,8 @@ public class FluidBehavior {
         return "FluidBehavior[" + name + "]";
     }
 
-    /// Builds a [FluidBehavior]. Starts from a plain liquid: entities swim in it, are pushed by its flow, and drown, it
-    /// dims light as water does, and it is not water.
+    /// Builds a [FluidBehavior]. The defaults describe a plain liquid that does not count as water. Entities swim in
+    /// it, are pushed by its flow, and drown in it, and it dims light as water does.
     public static class Builder {
 
         private final String name;
@@ -392,7 +391,7 @@ public class FluidBehavior {
             return this;
         }
 
-        /// Sets the light levels light loses passing through the fluid: 3 for vanilla water, and 0 for lava.
+        /// Sets the light levels lost by light passing through the fluid. Vanilla water takes 3, and lava 0.
         public Builder lightOpacity(int opacity) {
             lightOpacity = opacity;
             return this;

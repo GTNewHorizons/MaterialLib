@@ -17,14 +17,14 @@ import com.ruling_0.materiallib.api.ShapeFluidBlock;
 /// The logic behind MaterialLib's fluid behavior mixins, which ask a placed fluid's [FluidBehavior] wherever vanilla
 /// asks whether a block is water or lava.
 ///
-/// An entity's body behavior comes from a [FluidTally] filled during vanilla's own water scan
-/// (`World.handleMaterialAcceleration`), so finding it costs no extra block reads. The scan runs twice in some ticks,
-/// so its push, fall, and burning effects apply once per tick.
+/// An entity's body behavior is tallied into a [FluidTally] during vanilla's water scan
+/// (`World.handleMaterialAcceleration`). The scan can run twice in one tick, so the body's push, fall, and burning
+/// effects apply once per tick.
 public final class FluidHooks {
 
     private FluidHooks() {}
 
-    /// Tallies the placed fluid `block` at (`x`, `y`, `z`), met by vanilla's water scan of `box` for `entity`.
+    /// Tallies `block` at (`x`, `y`, `z`) into `entity`'s water check of `box`.
     public static void tally(World world, ShapeFluidBlock block, int x, int y, int z, AxisAlignedBB box,
                              Entity entity) {
         float filled = block.filledFraction(world.getBlockMetadata(x, y, z));
@@ -39,9 +39,8 @@ public final class FluidHooks {
         }
     }
 
-    /// Ends `entity`'s water check, electing its body behavior. The first check in a tick to find a placed fluid
-    /// applies the body's push and fall modifier, as vanilla applies its own, and burns the entity when a tallied
-    /// fluid burns.
+    /// Ends `entity`'s water check and elects its body behavior. Applies the body's push and fall modifier, and burns
+    /// the entity when a tallied fluid burns.
     public static void finishTally(Entity entity, boolean vanillaWater) {
         FluidTally tally = ((EntityFluidState) entity).materiallib$tally();
         if (tally == null) return;
@@ -64,7 +63,7 @@ public final class FluidHooks {
         entity.motionZ += push.zCoord * scale;
     }
 
-    /// Plays vanilla's splash for `entity` entering a liquid: `sound`, scaled by its speed, and splash particles.
+    /// Plays vanilla's entry splash for `entity`, with `sound`.
     public static void splash(Entity entity, String sound) {
         Random random = entity.worldObj.rand;
         double speed = Math.sqrt(entity.motionX * entity.motionX * 0.2 + entity.motionY * entity.motionY +
@@ -79,8 +78,6 @@ public final class FluidHooks {
         }
     }
 
-    /// The bottom of the fluid in the block at height `y`, filled to `filled` as [ShapeFluidBlock#filledFraction]
-    /// gives it.
     private static double bottom(int y, float filled) {
         return filled >= 0 ? y : y + 1 + filled;
     }
@@ -97,8 +94,8 @@ public final class FluidHooks {
         return block instanceof ShapeFluidBlock fluid && fluid.getBehavior().isWater();
     }
 
-    /// `block`, or the vanilla block mobs path around as for a placed fluid `block`: water, lava, or air by its path
-    /// type.
+    /// The block pathfinding sees in place of `block`: vanilla water, lava, or air for a placed fluid, by its path
+    /// type, and `block` itself otherwise.
     public static Block pathBlock(Block block, Entity entity) {
         if (!(block instanceof ShapeFluidBlock fluid)) return block;
         return switch (fluid.getBehavior().getPathType(entity)) {
@@ -108,7 +105,7 @@ public final class FluidHooks {
         };
     }
 
-    /// Whether the fluid of a placed fluid passing `test` reaches into `box`.
+    /// Whether a placed fluid whose behavior passes `test` fills any part of `box`.
     public static boolean anyInBox(World world, AxisAlignedBB box, Predicate<FluidBehavior> test) {
         int minX = MathHelper.floor_double(box.minX), maxX = MathHelper.floor_double(box.maxX + 1);
         int minY = MathHelper.floor_double(box.minY), maxY = MathHelper.floor_double(box.maxY + 1);

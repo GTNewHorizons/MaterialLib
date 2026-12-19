@@ -17,20 +17,18 @@ import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 
 /// Lets vanilla buckets pick up placeable material fluids into placing containers, from a hand or a dispenser.
 ///
-/// No other use of a vanilla bucket picks up a [ShapeFluidBlock]. The bucket handler runs last: another mod's handler
-/// that fills the bucket first wins, and one that denies it leaves the block alone. The bucket's dispenser behavior is
-/// wrapped at load complete, over whatever behavior other mods registered by then.
+/// A vanilla bucket picks up a [ShapeFluidBlock] only through this handler. The handler runs last: another mod's
+/// handler that fills the bucket first wins, and one that denies it leaves the block alone.
 public final class FluidPickupHandler {
 
     private FluidPickupHandler() {}
 
-    /// Registers the bucket handler. Invoked by MaterialLib's preInit handler; other mods must not call this.
+    /// Registers the bucket handler. Called by MaterialLib during preInit, never by other mods.
     public static void register() {
         MinecraftForge.EVENT_BUS.register(new FluidPickupHandler());
     }
 
-    /// Wraps the dispenser behavior of [Items#bucket]. Invoked by MaterialLib's load-complete handler; other mods must
-    /// not call this.
+    /// Wraps the dispenser behavior of [Items#bucket]. Called by MaterialLib at load complete, never by other mods.
     public static void wrapBucketDispenser() {
         IBehaviorDispenseItem wrapped = (IBehaviorDispenseItem) BlockDispenser.dispenseBehaviorRegistry
             .getObject(Items.bucket);

@@ -29,26 +29,6 @@ should suffice; however, more complex Shapes can extend
 `ShapeItem`/`ShapeBlock`/`ShapeFluid`/`ShapeFluidInContainer` to
 add custom behavior as owned Shapes.
 
-A Material's fluid becomes placeable in the world through
-`setPlaceable` on its builder or a `MaterialEdit`, together with
-a container Shape built with `placesFluid()`. Only containers
-holding one bucket place their fluid. A placed fluid flows by
-its density by default: down when positive, up when negative.
-`FluidShapeBuilder#flow` sets the direction and distance
-instead. How a placed fluid acts on entities and the world,
-such as letting them swim, setting them on fire, or filling
-glass bottles, is its `FluidBehavior`. By default it follows the
-fluid's temperature and gas flag, and no placed fluid is water.
-`FluidShapeBuilder#behavior` chooses it instead, from the
-built-in behaviors or a mod's own. Other mods ask whether a
-block is water through `FluidBehavior.of(...)` and `isWater()`.
-Callbacks attach through
-`onFluidContact`, `onFluidTick`, and `onFluidNeighborChange` on
-the fluid Shape's builder, or on `editShape(...)` for another
-mod's Shape. Each placeable pair registers its block
-as `materiallib:fluid.<fluidName>`, and turning a pair off
-removes that block from worlds.
-
 Registrations are handled through a `MaterialRegistrationEvent`
 handler. Subscribe the handler during `FMLConstructionEvent` and
 declare `required-after:materiallib`. MaterialLib fires the

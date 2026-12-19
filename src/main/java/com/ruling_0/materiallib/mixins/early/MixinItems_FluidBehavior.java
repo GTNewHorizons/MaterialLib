@@ -14,8 +14,8 @@ import org.spongepowered.asm.mixin.injection.At;
 /// Fills glass bottles from, and places lily pads on, placed fluids that are water; see
 /// [com.ruling_0.materiallib.api.FluidBehavior#isWater].
 ///
-/// Applies after other mods' mixins, which puts it nearest the block read: Hodgepodge's glass bottle fix keeps only
-/// vanilla water, so it must see the placed fluid already read as vanilla water.
+/// Applies after other mods' mixins, which puts it nearest the block read. Hodgepodge's glass bottle fix turns every
+/// block but vanilla water into cobblestone, so it has to see the placed fluid as vanilla water.
 @Mixin(value = { ItemGlassBottle.class, ItemLilyPad.class }, priority = 1100)
 public abstract class MixinItems_FluidBehavior {
 

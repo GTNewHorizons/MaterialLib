@@ -4,7 +4,8 @@ import java.util.List;
 
 import net.minecraft.item.ItemStack;
 
-/// A callback that adds tooltip lines to an item [Shape]'s stacks, attached through [ItemShapeBuilder#tooltip].
+/// A callback that adds tooltip lines to an item [Shape]'s stacks, attached through [ItemShapeBuilder#tooltip] or
+/// [FluidInContainerShapeBuilder#tooltip].
 @FunctionalInterface
 public interface ShapeTooltipCallback {
 

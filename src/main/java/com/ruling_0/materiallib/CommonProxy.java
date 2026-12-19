@@ -4,6 +4,7 @@ import java.io.File;
 
 import net.minecraftforge.common.MinecraftForge;
 
+import com.ruling_0.materiallib.api.FluidPickupHandler;
 import com.ruling_0.materiallib.api.MaterialOwnerStore;
 import com.ruling_0.materiallib.api.MaterialRegistrationEvent;
 import com.ruling_0.materiallib.api.MaterialRegistry;
@@ -14,6 +15,7 @@ import com.ruling_0.materiallib.examples.ExampleContent;
 
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.event.FMLInitializationEvent;
+import cpw.mods.fml.common.event.FMLLoadCompleteEvent;
 import cpw.mods.fml.common.event.FMLPostInitializationEvent;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import cpw.mods.fml.common.event.FMLServerAboutToStartEvent;
@@ -28,6 +30,7 @@ public class CommonProxy {
 
         MaterialLib.LOG.info("MaterialLib version " + Tags.VERSION);
 
+        FluidPickupHandler.register();
         if (Config.registerExamples) {
             MinecraftForge.EVENT_BUS.register(new ExampleContent());
         }
@@ -59,6 +62,10 @@ public class CommonProxy {
         if (lateHandlerCheck != null) {
             lateHandlerCheck.report();
         }
+    }
+
+    public void loadComplete(FMLLoadCompleteEvent event) {
+        FluidPickupHandler.wrapBucketDispenser();
     }
 
     // Before the worlds load, so the world's id list is reconciled against the registry before any chunk or player

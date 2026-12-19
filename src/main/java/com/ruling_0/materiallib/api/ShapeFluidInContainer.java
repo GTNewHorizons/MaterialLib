@@ -2,8 +2,12 @@ package com.ruling_0.materiallib.api;
 
 import java.util.Objects;
 
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.MovingObjectPosition;
+import net.minecraft.world.World;
 
+import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.FluidContainerRegistry;
 import net.minecraftforge.fluids.FluidStack;
 
@@ -24,6 +28,11 @@ import cpw.mods.fml.relauncher.SideOnly;
 /// The container looks the same for every material, so the empty texture belongs to the shape, not to a texture set. It
 /// defaults to `<modid>:materials/<name>_empty` in the shape's own domain, or the path
 /// [FluidInContainerShapeBuilder#emptyIcon] sets. A path naming no texture file draws a transparent placeholder.
+///
+/// A container setting [StandardProperties#PLACES_FLUID] and holding one bucket places the fluid of a material marked
+/// placeable (see [MaterialBuilder#setPlaceable]). Its empty container picks a source block back up when it is a
+/// vanilla bucket or an empty container item from [MaterialLibAPI#registerEmptyContainer]. Dispensers place and pick up
+/// as a player does.
 public class ShapeFluidInContainer extends ShapeItem {
 
     private final Shape fluidShape;
@@ -78,17 +87,48 @@ public class ShapeFluidInContainer extends ShapeItem {
     /// The fluid shape this container was built with.
     Shape getFluidShape() { return fluidShape; }
 
+    /// Whether this container places and picks up its fluid.
+    boolean placesFluid() {
+        return getProperty(StandardProperties.PLACES_FLUID) && volume == FluidContainerRegistry.BUCKET_VOLUME;
+    }
+
     /// Registers this shape's container mapping for every served material whose `fluid` is bound. A material served
-    /// by a fluid override registers once the override binds; see [#registerContainer].
+    /// by a fluid override registers once the override binds; see [#registerContainer]. A placing container also gets
+    /// the fluid container dispenser behavior.
     void registerContainers(ShapeFluid fluid) {
+        if (getProperty(StandardProperties.PLACES_FLUID) && !placesFluid()) {
+            MaterialLib.LOG.warn("Fluid container {} holds {} mB, not one bucket; it will not place its fluid", this,
+                volume);
+        }
+        if (placesFluid()) FluidContainerDispenseBehavior.registerFor(this);
         for (Material material : getServedMaterials()) {
             if (fluid.fluid(material) != null) registerContainer(fluid, material);
         }
     }
 
+    /// Places the container's fluid against the block the player looks at, as a filled vanilla bucket does.
+    @Override
+    public ItemStack onItemRightClick(ItemStack stack, World world, EntityPlayer player) {
+        if (!placesFluid()) return stack;
+        MovingObjectPosition hit = getMovingObjectPositionFromPlayer(world, player, false);
+        if (hit == null || hit.typeOfHit != MovingObjectPosition.MovingObjectType.BLOCK) return stack;
+        if (!world.canMineBlock(player, hit.blockX, hit.blockY, hit.blockZ)) return stack;
+        ForgeDirection side = ForgeDirection.getOrientation(hit.sideHit);
+        int x = hit.blockX + side.offsetX;
+        int y = hit.blockY + side.offsetY;
+        int z = hit.blockZ + side.offsetZ;
+        if (!FluidPlacement.placeFrom(player, world, x, y, z, hit.sideHit, stack)) return stack;
+        return FluidPlacement.exchange(stack, emptyStack(), player);
+    }
+
+    /// A fresh stack of the item left after draining, or null for a container consumed on drain.
+    ItemStack emptyStack() {
+        return emptyContainer != null ? emptyContainer.resolve() : null;
+    }
+
     /// Registers the container mapping of `material` in `fluid`.
     void registerContainer(ShapeFluid fluid, Material material) {
-        ItemStack empty = emptyContainer != null ? emptyContainer.resolve() : null;
+        ItemStack empty = emptyStack();
         FluidStack fluidStack = fluid.fluidStack(material, volume);
         ItemStack filled = getStack(material, 1);
         boolean registered = empty != null ?

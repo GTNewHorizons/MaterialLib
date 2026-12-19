@@ -535,11 +535,11 @@ public final class ShapeRegistry {
         }
     }
 
-    /// Picks each name's owner, folds the merged-away declarations' properties into it, applies the queued
-    /// [ShapeEdit]s, registers the owner's backing object and the item behind each empty container, binds each
-    /// shape to the materials that generate it, registers fluids and the fluid container mappings, and registers
-    /// the oredict entries. An owned item or block shape is excepted: its mod registers its backing object, oredict
-    /// entries, and container mappings through [#registerShapeWithGame].
+    /// Picks each name's owner, folds the merged-away declarations' properties and callbacks into it, applies the
+    /// queued [ShapeEdit]s, registers the owner's backing object and the item behind each empty container, binds each
+    /// shape to the materials that generate it, registers fluids, the blocks of placeable fluids, and the fluid
+    /// container mappings, and registers the oredict entries. An owned item or block shape is excepted: its mod
+    /// registers its backing object, oredict entries, and container mappings through [#registerShapeWithGame].
     ///
     /// Properties merge before the edits drain, as in [MaterialRegistry#resolve], so an edit overrides what any
     /// declaration set. Invoked by MaterialLib's preInit handler after [MaterialRegistry#resolve]; other mods must
@@ -548,7 +548,7 @@ public final class ShapeRegistry {
         requireRegistration("resolve shapes");
         MaterialRegistry.instance().requireResolved("resolve shapes", "");
         assignedOwners = unification.resolve(persistedOwners);
-        unification.mergeProperties();
+        unification.mergeDeclarations();
         pendingOps.drain();
         freezeProperties();
         collectCanonicalShapes();
@@ -558,6 +558,7 @@ public final class ShapeRegistry {
         registerEmptyContainers();
         bindServedMaterials();
         registerFluids();
+        registerFluidBlocks();
         registerFluidContainers();
         registerOreDictionary();
         resolved = true;
@@ -654,9 +655,8 @@ public final class ShapeRegistry {
         }
     }
 
-    /// Creates the item behind each registered empty container name, registers it with FML under MaterialLib's
-    /// domain (`materiallib:<name>`) with the elected owner supplying its icon and lang key, and binds every handle
-    /// registered for that name to it.
+    /// Creates and registers the item behind each empty container name under MaterialLib's domain
+    /// (`materiallib:<name>`), and binds every handle registered for that name to it.
     private void registerEmptyContainers() {
         Map<String, EmptyContainerHandle> owners = emptyContainers.chooseOwners();
         for (Map.Entry<String, EmptyContainerHandle> entry : owners.entrySet()) {
@@ -664,6 +664,7 @@ public final class ShapeRegistry {
             EmptyContainerHandle canonical = entry.getValue();
             Item item = new EmptyContainerItem(canonical.getModId(), name, canonical.iconPathOrDefault());
             GameRegistry.registerItem(item, name);
+            FluidContainerDispenseBehavior.registerFor(item);
             for (EmptyContainerHandle handle : emptyContainers.candidatesOf(name)) {
                 handle.bind(item);
             }
@@ -777,9 +778,16 @@ public final class ShapeRegistry {
         }
     }
 
-    /// Logs where a fluid shape that lost the election for `canonical`'s name would have named or configured its
-    /// fluids differently. Namer output is per material, so divergence is only checkable once served materials are
-    /// bound, not while unification resolves.
+    private void registerFluidBlocks() {
+        int count = 0;
+        for (ShapeFluid fluid : fluidShapes) {
+            count += fluid.registerBlocks();
+        }
+        MaterialLib.LOG.info("Registered {} placeable fluid blocks", count);
+    }
+
+    /// Logs the divergence of each fluid shape that lost the election for `canonical`'s name; see
+    /// [ShapeFluid#logCandidateDivergence]. Runs once served materials are bound.
     private void logCandidateDivergence(ShapeFluid canonical) {
         for (Shape candidate : unification.candidatesOf(canonical)) {
             if (candidate != canonical && candidate instanceof ShapeFluid candidateFluid) {

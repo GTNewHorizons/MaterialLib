@@ -1,17 +1,17 @@
 package com.ruling_0.materiallib.api;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Objects;
 
 /// Builds and registers a simple item [Shape] backed by a [ShapeItem]. Obtained from [MaterialLibAPI#newItemShape] and
 /// finished with [#build]. Mods needing custom item behavior subclass [ShapeItem] instead and register through
 /// [MaterialLibAPI#registerItemShape].
+///
+/// Callbacks added here join those of every other declaration of the name; see [ShapeUnification] for their order.
 public final class ItemShapeBuilder extends ShapeBuilder<ItemShapeBuilder> {
 
     private String[] oreDicts;
     private String iconName;
-    private final List<ShapeTooltipCallback> tooltipCallbacks = new ArrayList<>();
+    private final ItemCallbacks callbacks = new ItemCallbacks();
     private int maxStackSize = 64;
     private EmptyContainerHandle containerItem;
     private String emptyIcon;
@@ -39,7 +39,20 @@ public final class ItemShapeBuilder extends ShapeBuilder<ItemShapeBuilder> {
     /// Adds a callback appending tooltip lines to this shape's stacks. Callbacks run after MaterialLib's own lines, in
     /// attach order, and only for a stack whose damage maps to a live material. Defaults to none.
     public ItemShapeBuilder tooltip(ShapeTooltipCallback callback) {
-        tooltipCallbacks.add(Objects.requireNonNull(callback, "callback must not be null"));
+        callbacks.addTooltip(callback);
+        return this;
+    }
+
+    /// Adds a callback that runs when a player uses one of the shape's items on a block; see [ShapeEdit#onItemUse].
+    public ItemShapeBuilder onItemUse(ItemUseCallback callback) {
+        callbacks.addUse(callback);
+        return this;
+    }
+
+    /// Adds a callback that runs every tick while one of the shape's items lies dropped in the world; see
+    /// [ShapeEdit#onEntityItemUpdate].
+    public ItemShapeBuilder onEntityItemUpdate(EntityItemCallback callback) {
+        callbacks.addEntityItem(callback);
         return this;
     }
 
@@ -67,7 +80,7 @@ public final class ItemShapeBuilder extends ShapeBuilder<ItemShapeBuilder> {
         if (iconName != null) {
             shape.setIconName(iconName);
         }
-        tooltipCallbacks.forEach(shape::addTooltipCallback);
+        callbacks.attachTo(shape);
         shape.setMaxStackSize(maxStackSize);
         if (containerItem != null) {
             shape.setContainerItem(containerItem);

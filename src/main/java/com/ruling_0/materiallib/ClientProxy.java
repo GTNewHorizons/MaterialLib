@@ -36,5 +36,6 @@ public class ClientProxy extends CommonProxy {
         MinecraftForge.EVENT_BUS.register(new ShapeFluidIcons());
         MinecraftForge.EVENT_BUS.register(new IconSetBinder());
         MinecraftForge.EVENT_BUS.register(new PaletteSprites());
+        MinecraftForge.EVENT_BUS.register(new PlacedFluidView());
     }
 }

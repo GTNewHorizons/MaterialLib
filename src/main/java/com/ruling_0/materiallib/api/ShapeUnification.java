@@ -24,6 +24,10 @@ import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 /// candidate back to the canonical shape, so a material that generated a non-owning shape still resolves to the one
 /// backing item.
 ///
+/// Each losing candidate's properties and callbacks fold into the owner. The owner keeps its own value for a property
+/// both set. Callbacks accumulate: the owner's run first, then each loser's in modid order, then those attached
+/// through [ShapeEdit].
+///
 /// Shapes registered through `MaterialLibAPI.registerXShape` are owned: they are never elected and must have a
 /// unique name. Any other candidate for an owned shape's name fails [#resolve].
 final class ShapeUnification {
@@ -115,11 +119,10 @@ final class ShapeUnification {
         return all;
     }
 
-    /// Folds each merged-away declaration's property values into the shape owning its name, keeping the owner's
-    /// value where both set a property, then points the loser's holder at the owner's. Losers merge per name in
-    /// modid order, keeping the result independent of registration order.
-    void mergeProperties() {
-        requireResolved("merge shape properties");
+    /// Folds the property values and callbacks of each merged-away declaration into the shape owning its name, in modid
+    /// order, then points the loser's property holder at the owner's.
+    void mergeDeclarations() {
+        requireResolved("merge shape declarations");
         for (Map.Entry<String, List<ServedShape>> entry : candidatesByName.entrySet()) {
             List<ServedShape> candidates = entry.getValue();
             if (candidates.size() == 1) continue;
@@ -132,8 +135,29 @@ final class ShapeUnification {
             for (ServedShape loser : losers) {
                 winner.properties().mergeFrom(winner, loser.getModId(), loser.properties());
                 loser.properties().redirectTo(winner.properties());
+                mergeCallbacks(winner, loser);
             }
         }
+    }
+
+    private static void mergeCallbacks(ServedShape winner, ServedShape loser) {
+        if (winner instanceof ShapeItem item && loser instanceof ShapeItem other) {
+            item.addCallbacksFrom(other);
+            return;
+        }
+        if (winner instanceof ShapeFluid fluid && loser instanceof ShapeFluid other) {
+            fluid.addCallbacksFrom(other);
+            return;
+        }
+        if (hasCallbacks(loser)) {
+            MaterialLib.LOG.warn("Dropping the callbacks of shape {}:{}: owner {} is a different kind of shape",
+                loser.getModId(), loser.getName(), winner.getModId());
+        }
+    }
+
+    private static boolean hasCallbacks(ServedShape shape) {
+        if (shape instanceof ShapeItem item) return item.hasCallbacks();
+        return shape instanceof ShapeFluid fluid && fluid.hasCallbacks();
     }
 
     private ServedShape ownedCandidate(List<ServedShape> candidates) {

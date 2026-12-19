@@ -6,8 +6,13 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Random;
+
+import net.minecraftforge.fluids.Fluid;
 
 import org.junit.jupiter.api.Test;
 
@@ -15,6 +20,26 @@ class ShapeFluidTest {
 
     private final MaterialRegistry registry = new MaterialRegistry();
     private final TextureSet texture = TextureSet.of("examplemod", "shiny");
+
+    @Test
+    void aFluidBlockIsNamedAfterItsFluidName() {
+        Material iron = registry.newMaterial("examplemod", "TestIron", texture).build();
+        ShapeFluid molten = new ShapeFluid("examplemod", "molten",
+            (shape, material) -> "legacy." + material.getName().toLowerCase(Locale.ENGLISH), null);
+
+        assertEquals("fluid.legacy.testiron", molten.blockName(iron));
+    }
+
+    @Test
+    void aBehaviorChooserReplacesTheDefaultRule() {
+        Material iron = registry.newMaterial("examplemod", "TestIron", texture).build();
+        registry.resolve();
+        Fluid hot = new Fluid("molten.testiron").setTemperature(1800);
+        ShapeFluid tame = new ShapeFluid("examplemod", "molten");
+        tame.setProperty(StandardProperties.FLUID_BEHAVIOR, (material, fluid) -> FluidBehavior.WATER);
+
+        assertSame(FluidBehavior.WATER, tame.behavior(iron, hot));
+    }
 
     @Test
     void fluidNameIsShapeAndMaterialLowercasedByDefault() {
@@ -92,5 +117,18 @@ class ShapeFluidTest {
         ShapeFluid candidate = new ShapeFluid("othermod", "molten");
 
         assertNull(canonical.firstNameDivergence(candidate));
+    }
+
+    @Test
+    void fluidCallbacksRunInAttachOrderUntilOneActs() {
+        Material iron = registry.newMaterial("examplemod", "TestIron", texture).build();
+        ShapeFluid molten = new ShapeFluid("examplemod", "molten");
+        List<String> ran = new ArrayList<>();
+        molten.addTickCallback((material, world, x, y, z, random) -> ran.add("first") && false);
+        molten.addTickCallback((material, world, x, y, z, random) -> ran.add("second"));
+        molten.addTickCallback((material, world, x, y, z, random) -> ran.add("third"));
+
+        assertTrue(molten.runTickCallbacks(iron, null, 0, 64, 0, new Random()));
+        assertEquals(List.of("first", "second"), ran);
     }
 }

@@ -51,6 +51,11 @@ public final class MaterialEdit {
         return setProperty(StandardProperties.LOCALIZATION_KEY, key);
     }
 
+    /// As [MaterialBuilder#setPlaceable].
+    public MaterialEdit setPlaceable(Shape fluid, boolean placeable) {
+        return setProperty(FluidPlacement.placeableProperty(fluid), placeable);
+    }
+
     /// Sets a property value. Rejects [StandardProperties#TEXTURE_SET].
     public <T> MaterialEdit setProperty(Property<T> property, T value) {
         StandardProperties.requireSettable(property, value);

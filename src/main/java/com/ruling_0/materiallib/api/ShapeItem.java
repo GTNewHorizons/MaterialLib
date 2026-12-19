@@ -155,6 +155,17 @@ public class ShapeItem extends Item implements BackedShape {
         entityItemCallbacks.add(callback);
     }
 
+    boolean hasCallbacks() {
+        return !useCallbacks.isEmpty() || !entityItemCallbacks.isEmpty() || !tooltipCallbacks.isEmpty();
+    }
+
+    /// Appends every callback of `declaration` after this shape's own.
+    void addCallbacksFrom(ShapeItem declaration) {
+        useCallbacks.addAll(declaration.useCallbacks);
+        entityItemCallbacks.addAll(declaration.entityItemCallbacks);
+        tooltipCallbacks.addAll(declaration.tooltipCallbacks);
+    }
+
     /// Runs the attached [ItemUseCallback]s in attachment order until one acts. A subclass overriding this calls
     /// `super` to keep them.
     @Override

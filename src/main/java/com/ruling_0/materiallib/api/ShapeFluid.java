@@ -1,12 +1,18 @@
 package com.ruling_0.materiallib.api;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Random;
 import java.util.Set;
 import java.util.function.Predicate;
 
+import net.minecraft.block.Block;
 import net.minecraft.client.renderer.texture.IIconRegister;
+import net.minecraft.entity.Entity;
 import net.minecraft.util.IIcon;
+import net.minecraft.world.World;
 
 import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidRegistry;
@@ -15,6 +21,7 @@ import net.minecraftforge.fluids.FluidStack;
 import com.ruling_0.materiallib.MaterialLib;
 import com.ruling_0.materiallib.api.ShapeOverride.NamedFluid;
 
+import cpw.mods.fml.common.registry.GameRegistry;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
@@ -34,18 +41,27 @@ import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 /// A bare fluid has no item form, so its material tooltip is carried by its container item (see
 /// [ShapeFluidInContainer]). Each fluid takes its display name from the shape's format and its color from the
 /// material's [StandardProperties#FLUID_TINT], or [StandardProperties#TINT] when unset, so tank and GUI renderers
-/// show the right name and tint without a custom fluid block. A fluid whose icon came from the resource-pack
-/// override location is untinted; see [TextureSet].
+/// show the right name and tint. A fluid whose icon came from the resource-pack override location is untinted; see
+/// [TextureSet].
+///
+/// A placeable pair (see [MaterialBuilder#setPlaceable]) also gets a [ShapeFluidBlock] named `fluid.<fluidName>` in
+/// MaterialLib's domain.
 public class ShapeFluid implements ServedShape {
 
     private static final List<String> NO_OREDICTS = List.of();
     private static final FluidConfigurer NO_OP_CONFIGURER = (material, fluid) -> {};
+    private static final FluidBlockConfigurer NO_OP_BLOCK_CONFIGURER = (material, block) -> {};
 
     private final String modid;
     private final String name;
     private final FluidNamer namer;
     private final FluidConfigurer configurer;
     private final IconPather iconPather;
+    private final FluidBlockConfigurer blockConfigurer;
+
+    private final List<FluidContactCallback> contactCallbacks = new ArrayList<>();
+    private final List<FluidTickCallback> tickCallbacks = new ArrayList<>();
+    private final List<FluidNeighborCallback> neighborCallbacks = new ArrayList<>();
 
     private final ServedMaterials served = new ServedMaterials();
     private final ShapeProperties props = new ShapeProperties();
@@ -69,11 +85,19 @@ public class ShapeFluid implements ServedShape {
     /// As [#ShapeFluid(String, String, FluidNamer, FluidConfigurer)], additionally setting this shape's
     /// [IconPather], or null for none; see [#resolveIconPath].
     ShapeFluid(String modid, String name, FluidNamer namer, FluidConfigurer configurer, IconPather iconPather) {
+        this(modid, name, namer, configurer, iconPather, null);
+    }
+
+    /// As [#ShapeFluid(String, String, FluidNamer, FluidConfigurer)], additionally setting this shape's [IconPather]
+    /// and [FluidBlockConfigurer]. Either may be null for none.
+    protected ShapeFluid(String modid, String name, FluidNamer namer, FluidConfigurer configurer, IconPather iconPather,
+                         FluidBlockConfigurer blockConfigurer) {
         this.modid = Names.validate("fluid shape modid", modid);
         this.name = Names.validate("fluid shape name", name);
         this.namer = namer != null ? namer : FluidNamer.DEFAULT;
         this.configurer = configurer != null ? configurer : NO_OP_CONFIGURER;
         this.iconPather = iconPather;
+        this.blockConfigurer = blockConfigurer != null ? blockConfigurer : NO_OP_BLOCK_CONFIGURER;
     }
 
     @Override
@@ -124,8 +148,8 @@ public class ShapeFluid implements ServedShape {
         return null;
     }
 
-    /// Logs where `candidate`, a fluid shape unified onto this one, would have named or configured this shape's
-    /// fluids differently.
+    /// Logs where `candidate`, a fluid shape unified onto this one, names this shape's fluids differently or sets a
+    /// different fluid or block configurer.
     void logCandidateDivergence(ShapeFluid candidate) {
         try {
             Material diverging = firstNameDivergence(candidate);
@@ -146,6 +170,12 @@ public class ShapeFluid implements ServedShape {
         if (candidate.configurer != NO_OP_CONFIGURER && candidate.configurer != configurer) {
             MaterialLib.LOG.warn(
                 "Fluid shapes {} and {} share a name but set different fluid configurers; only the owner's runs",
+                Names.key(modid, name),
+                Names.key(candidate.modid, candidate.name));
+        }
+        if (candidate.blockConfigurer != NO_OP_BLOCK_CONFIGURER && candidate.blockConfigurer != blockConfigurer) {
+            MaterialLib.LOG.warn(
+                "Fluid shapes {} and {} share a name but set different block configurers; only the owner's runs",
                 Names.key(modid, name),
                 Names.key(candidate.modid, candidate.name));
         }
@@ -199,6 +229,91 @@ public class ShapeFluid implements ServedShape {
             fluidName,
             material.getKey());
         return FluidRegistry.getFluid(fluidName);
+    }
+
+    /// Registers a [ShapeFluidBlock] for each served material whose fluid is placeable ([FluidPlacement#isPlaceable]),
+    /// skipping a fluid this shape did not create. Returns the number of blocks registered.
+    int registerBlocks() {
+        int count = 0;
+        FluidFlow flow = getProperty(StandardProperties.FLUID_FLOW);
+        for (Material material : served.get()) {
+            if (!FluidPlacement.isPlaceable(material, this)) continue;
+            Fluid fluid = fluidsByIndex.get(material.getIndex());
+            if (!(fluid instanceof MaterialFluid)) {
+                MaterialLib.LOG.warn(
+                    "Fluid shape {} serves {} with another mod's fluid; it will not be placeable",
+                    this,
+                    material.getKey());
+                continue;
+            }
+            ShapeFluidBlock block = createBlock(material, fluid, behavior(material, fluid));
+            block.setDensity(flow.blockDensity(fluid.getDensity()));
+            block.setQuantaPerBlock(flow.distance());
+            blockConfigurer.configure(material, block);
+            GameRegistry.registerBlock(block, null, blockName(material));
+            count++;
+        }
+        return count;
+    }
+
+    void addContactCallback(FluidContactCallback callback) {
+        contactCallbacks.add(callback);
+    }
+
+    void addTickCallback(FluidTickCallback callback) {
+        tickCallbacks.add(callback);
+    }
+
+    void addNeighborCallback(FluidNeighborCallback callback) {
+        neighborCallbacks.add(callback);
+    }
+
+    boolean hasCallbacks() {
+        return !contactCallbacks.isEmpty() || !tickCallbacks.isEmpty() || !neighborCallbacks.isEmpty();
+    }
+
+    /// Appends every callback of `declaration` after this shape's own.
+    void addCallbacksFrom(ShapeFluid declaration) {
+        contactCallbacks.addAll(declaration.contactCallbacks);
+        tickCallbacks.addAll(declaration.tickCallbacks);
+        neighborCallbacks.addAll(declaration.neighborCallbacks);
+    }
+
+    boolean runContactCallbacks(Material material, World world, int x, int y, int z, Entity entity) {
+        return dispatch(contactCallbacks, callback -> callback.onContact(material, world, x, y, z, entity));
+    }
+
+    boolean runTickCallbacks(Material material, World world, int x, int y, int z, Random random) {
+        return dispatch(tickCallbacks, callback -> callback.onTick(material, world, x, y, z, random));
+    }
+
+    boolean runNeighborCallbacks(Material material, World world, int x, int y, int z, Block neighbor) {
+        return dispatch(neighborCallbacks, callback -> callback.onNeighborChange(material, world, x, y, z, neighbor));
+    }
+
+    private static <C> boolean dispatch(List<C> callbacks, Predicate<C> run) {
+        for (C callback : callbacks) {
+            if (run.test(callback)) return true;
+        }
+        return false;
+    }
+
+    /// The registry name of `material`'s fluid block.
+    String blockName(Material material) {
+        return "fluid." + fluidName(material);
+    }
+
+    /// The behavior of the block placed for `material`'s `fluid`, as chosen by this shape's
+    /// [StandardProperties#FLUID_BEHAVIOR].
+    FluidBehavior behavior(Material material, Fluid fluid) {
+        return Objects.requireNonNull(
+            getProperty(StandardProperties.FLUID_BEHAVIOR).choose(material, fluid),
+            "fluid behavior chooser of " + this + " returned null for " + material.getKey());
+    }
+
+    /// Creates the block for `material`'s `fluid`. Subclasses override this to supply their own [ShapeFluidBlock].
+    protected ShapeFluidBlock createBlock(Material material, Fluid fluid, FluidBehavior behavior) {
+        return new ShapeFluidBlock(this, material, fluid, behavior);
     }
 
     /// The fluid registered for `material` in this shape, or null when the material does not generate it.

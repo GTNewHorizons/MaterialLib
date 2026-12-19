@@ -52,7 +52,7 @@ class ShapePropertyTest {
         bmod.properties().set(bmod, STACK_SIZE, 16);
 
         unification.resolve(noOwners());
-        unification.mergeProperties();
+        unification.mergeDeclarations();
 
         assertSame(amod, unification.canonical(bmod));
         assertEquals(1L, amod.getProperty(MATERIAL_AMOUNT));
@@ -70,7 +70,7 @@ class ShapePropertyTest {
         bmod.properties().set(bmod, MATERIAL_AMOUNT, 1L);
 
         unification.resolve(noOwners());
-        unification.mergeProperties();
+        unification.mergeDeclarations();
 
         assertEquals(1L, owner.getProperty(MATERIAL_AMOUNT));
     }
@@ -83,7 +83,7 @@ class ShapePropertyTest {
         amod.properties().set(amod, MATERIAL_AMOUNT, 1L);
 
         unification.resolve(noOwners());
-        unification.mergeProperties();
+        unification.mergeDeclarations();
 
         assertEquals(1L, bmod.getProperty(MATERIAL_AMOUNT));
     }

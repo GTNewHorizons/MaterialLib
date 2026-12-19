@@ -38,7 +38,7 @@ public class FluidBehavior {
 
     /// Vanilla lava: entities swim slowly and burn.
     public static final FluidBehavior LAVA = builder("lava").pushes(false).drag(0.5).drowns(false).burns()
-        .pathType(PathType.LAVA).swimSounds(false).fog(0x991900, 2.0F).build();
+        .pathType(PathType.LAVA).swimSounds(false).fog(0x991900, 2.0F).lightOpacity(0).build();
 
     /// Moves entities like water, without being water.
     public static final FluidBehavior LIQUID = builder("liquid").fallDistanceModifier(0).fogDensity(0.1F)
@@ -46,11 +46,11 @@ public class FluidBehavior {
 
     /// Moves entities like lava and burns them, without being lava.
     public static final FluidBehavior MOLTEN = builder("molten").pushes(false).drag(0.5).drowns(false).burns()
-        .pathType(PathType.LAVA).swimSounds(false).fogDensity(2.0F).build();
+        .pathType(PathType.LAVA).swimSounds(false).fogDensity(2.0F).lightOpacity(0).build();
 
     /// Does not touch entities.
     public static final FluidBehavior GAS = builder("gas").swims(false).pushes(false).drowns(false)
-        .fallDistanceModifier(1).pathType(PathType.OPEN).swimSounds(false).build();
+        .fallDistanceModifier(1).pathType(PathType.OPEN).swimSounds(false).lightOpacity(0).build();
 
     /// How mob pathfinding treats a placed fluid.
     public enum PathType {
@@ -89,6 +89,7 @@ public class FluidBehavior {
     private final int fogColor;
     private final float fogDensity;
     private final String overlay;
+    private final int lightOpacity;
 
     protected FluidBehavior(Builder builder) {
         name = builder.name;
@@ -111,6 +112,7 @@ public class FluidBehavior {
         fogColor = builder.fogColor;
         fogDensity = builder.fogDensity;
         overlay = builder.overlay;
+        lightOpacity = builder.lightOpacity;
     }
 
     /// Starts a behavior with the defaults of a plain liquid that is not water.
@@ -250,13 +252,16 @@ public class FluidBehavior {
     /// The texture drawn over the screen with the eyes in the fluid, or null for none.
     public String getOverlayTexture() { return overlay; }
 
+    /// The light levels light loses passing through the fluid's block, set on the block when it is made.
+    public int getLightOpacity() { return lightOpacity; }
+
     @Override
     public String toString() {
         return "FluidBehavior[" + name + "]";
     }
 
-    /// Builds a [FluidBehavior]. Starts from a plain liquid: entities swim in it, are pushed by its flow, and drown,
-    /// and it is not water.
+    /// Builds a [FluidBehavior]. Starts from a plain liquid: entities swim in it, are pushed by its flow, and drown, it
+    /// dims light as water does, and it is not water.
     public static class Builder {
 
         private final String name;
@@ -279,6 +284,7 @@ public class FluidBehavior {
         private int fogColor = -1;
         private float fogDensity = -1;
         private String overlay;
+        private int lightOpacity = 3;
 
         protected Builder(String name) {
             this.name = Objects.requireNonNull(name, "name must not be null");
@@ -383,6 +389,12 @@ public class FluidBehavior {
         /// `textures/misc/underwater.png`.
         public Builder overlay(String texture) {
             overlay = texture;
+            return this;
+        }
+
+        /// Sets the light levels light loses passing through the fluid: 3 for vanilla water, and 0 for lava.
+        public Builder lightOpacity(int opacity) {
+            lightOpacity = opacity;
             return this;
         }
 

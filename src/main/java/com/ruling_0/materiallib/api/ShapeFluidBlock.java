@@ -37,6 +37,7 @@ public class ShapeFluidBlock extends BlockFluidClassic {
         this.shape = shape;
         this.material = material;
         this.behavior = Objects.requireNonNull(behavior, "behavior must not be null");
+        setLightOpacity(behavior.getLightOpacity());
         setBlockName(fluid.getUnlocalizedName());
     }
 

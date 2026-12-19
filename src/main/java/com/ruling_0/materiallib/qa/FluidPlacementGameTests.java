@@ -12,6 +12,7 @@ import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
 import net.minecraft.pathfinding.PathFinder;
+import net.minecraft.pathfinding.PathNavigate;
 import net.minecraft.pathfinding.PathPoint;
 import net.minecraft.tileentity.TileEntityDispenser;
 import net.minecraft.util.MovingObjectPosition;
@@ -35,6 +36,7 @@ import com.ruling_0.materiallib.api.StackResolver;
 import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.common.eventhandler.Event;
 import cpw.mods.fml.common.registry.GameRegistry;
+import cpw.mods.fml.relauncher.ReflectionHelper;
 
 /// In-world checks of placeable material fluids, run on the fluids registered by
 /// [com.ruling_0.materiallib.examples.ExampleContent].
@@ -235,6 +237,23 @@ public class FluidPlacementGameTests {
         helper.succeed();
     }
 
+    /// A liquid takes as much light as vanilla water, while a molten fluid and a gas take none, as vanilla lava.
+    @GameTest(batch = BATCH)
+    public static void aLiquidDimsLightButMoltenAndGasDoNot(GameTestHelper helper) {
+        setUp(helper);
+        helper.setBlock(1, 1, 1, fluidBlock(helper, "TestIron", "testBucket", FluidBehavior.LIQUID), 0);
+        helper.setBlock(2, 1, 1, fluidBlock(helper, "TestGold", "testBucket", FluidBehavior.MOLTEN), 0);
+        helper.setBlock(3, 1, 1, fluidBlock(helper, "TestIron", "testCanister", FluidBehavior.GAS), 0);
+        World world = helper.getWorld();
+        TestPos liquid = helper.absolute(1, 1, 1), molten = helper.absolute(2, 1, 1), gas = helper.absolute(3, 1, 1);
+        helper.assertEquals(Blocks.water.getLightOpacity(), world.getBlockLightOpacity(liquid.x(), liquid.y(),
+            liquid.z()), "light opacity of a liquid");
+        helper.assertEquals(0, world.getBlockLightOpacity(molten.x(), molten.y(), molten.z()),
+            "light opacity of a molten fluid");
+        helper.assertEquals(0, world.getBlockLightOpacity(gas.x(), gas.y(), gas.z()), "light opacity of a gas");
+        helper.succeed();
+    }
+
     /// TestGold's test fluid is molten: a pig in it catches fire and keeps its air, and mobs path around it as lava.
     @GameTest(batch = BATCH)
     public static void aMoltenSourceBurnsAndDoesNotDrown(GameTestHelper helper) {
@@ -251,6 +270,26 @@ public class FluidPlacementGameTests {
             PathFinder.func_82565_a(walker, molten.x(), molten.y(), molten.z(), new PathPoint(1, 1, 1),
                 false, false, true),
             "path cost of a molten block");
+        helper.succeed();
+    }
+
+    /// A mob following a path takes a stone floor as safe to stand on, and a molten floor as unsafe, as lava.
+    @GameTest(batch = BATCH)
+    public static void aMobWillNotStandOnAMoltenFloor(GameTestHelper helper) throws Exception {
+        setUp(helper);
+        helper.setBlock(1, 1, 1, Blocks.stone);
+        helper.setBlock(3, 1, 1, fluidBlock(helper, "TestGold", "testBucket", FluidBehavior.MOLTEN), 0);
+        EntityPig pig = spawn(helper, new EntityPig(helper.getWorld()), 2.5, 2, 1.5);
+        Method safe = ReflectionHelper.findMethod(PathNavigate.class, pig.getNavigator(),
+            new String[] { "isSafeToStandAt", "func_75483_a" }, int.class, int.class, int.class, int.class, int.class,
+            int.class, Vec3.class, double.class, double.class);
+        TestPos stone = helper.absolute(1, 2, 1), molten = helper.absolute(3, 2, 1);
+        helper.assertTrue((Boolean) safe.invoke(pig.getNavigator(), stone.x(), stone.y(), stone.z(), 1, 1, 1,
+            Vec3.createVectorHelper(stone.x() + 0.5, stone.y(), stone.z() + 0.5), 1.0, 0.0),
+            "a stone floor is not safe to stand on");
+        helper.assertFalse((Boolean) safe.invoke(pig.getNavigator(), molten.x(), molten.y(), molten.z(), 1, 1, 1,
+            Vec3.createVectorHelper(molten.x() + 0.5, molten.y(), molten.z() + 0.5), 1.0, 0.0),
+            "a molten floor is safe to stand on");
         helper.succeed();
     }
 

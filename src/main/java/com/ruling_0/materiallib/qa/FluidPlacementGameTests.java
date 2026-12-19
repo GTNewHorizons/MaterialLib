@@ -19,6 +19,7 @@ import net.minecraft.tileentity.TileEntityDispenser;
 import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
+import net.minecraft.world.WorldServer;
 
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.common.util.FakePlayer;
@@ -168,6 +169,19 @@ public class FluidPlacementGameTests {
     /// The block of TestGold's testGas: water, with no vanilla bucket form.
     private static Block waterGas(GameTestHelper helper) {
         return fluidBlock(helper, "TestGold", "testCanister", FluidBehavior.WATER);
+    }
+
+    /// Ticks the placed fluid at the test-local position. Hodgepodge skips a Forge fluid's tick unless every chunk
+    /// within 6 blocks is loaded, so those chunks load first.
+    private static void tickFluid(GameTestHelper helper, int x, int y, int z) {
+        TestPos pos = helper.absolute(x, y, z);
+        WorldServer world = helper.getWorld();
+        for (int dx = -6; dx <= 6; dx += 12) {
+            for (int dz = -6; dz <= 6; dz += 12) {
+                world.theChunkProviderServer.loadChunk((pos.x() + dx) >> 4, (pos.z() + dz) >> 4);
+            }
+        }
+        world.getBlock(pos.x(), pos.y(), pos.z()).updateTick(world, pos.x(), pos.y(), pos.z(), world.rand);
     }
 
     /// Spawns `entity` at the test-local position, removed when the test ends.
@@ -354,8 +368,7 @@ public class FluidPlacementGameTests {
         helper.setBlock(1, 1, 1, Blocks.stone);
         helper.setBlock(1, 1, 3, Blocks.stone);
         helper.setBlock(0, 1, 2, Blocks.lava, 0);
-        TestPos placed = helper.absolute(1, 1, 2);
-        liquid.updateTick(world, placed.x(), placed.y(), placed.z(), world.rand);
+        tickFluid(helper, 1, 1, 2);
         helper.assertBlockPresent(liquid, 2, 1, 2);
         assertSource(helper, Material.lava, 0, 1, 2);
 
@@ -363,7 +376,7 @@ public class FluidPlacementGameTests {
         helper.setBlock(1, 1, 4, gas, 0);
         helper.setBlock(1, 2, 4, Blocks.flowing_water, 0);
         TestPos rising = helper.absolute(1, 1, 4);
-        gas.updateTick(world, rising.x(), rising.y(), rising.z(), world.rand);
+        tickFluid(helper, 1, 1, 4);
         assertSource(helper, Material.water, 1, 2, 4);
         TestPos above = helper.absolute(1, 2, 4);
         Blocks.flowing_water.updateTick(world, above.x(), above.y(), above.z(), world.rand);
@@ -505,8 +518,7 @@ public class FluidPlacementGameTests {
         helper.assertItemEqual(new ItemStack(GameRegistry.findItem(MaterialLib.MODID, "testCanisterEmpty")), left,
             "hand after placing holds the canister's own empty, not a bucket");
 
-        World world = helper.getWorld();
-        gas.updateTick(world, helper.getOriginX() + 2, helper.getOriginY() + 2, helper.getOriginZ() + 1, world.rand);
+        tickFluid(helper, 2, 2, 1);
         helper.assertBlockPresent(gas, 2, 3, 1);
         helper.assertBlockPresent(Blocks.air, 2, 1, 1);
 
@@ -523,8 +535,7 @@ public class FluidPlacementGameTests {
         Block gas = waterGas(helper);
         helper.setBlock(1, 1, 1, Blocks.iron_block);
         helper.setBlock(1, 2, 1, gas, 0);
-        World world = helper.getWorld();
-        gas.updateTick(world, helper.getOriginX() + 1, helper.getOriginY() + 2, helper.getOriginZ() + 1, world.rand);
+        tickFluid(helper, 1, 2, 1);
         helper.assertBlockPresent(Blocks.gold_block, 1, 1, 1);
         helper.assertBlockPresent(gas, 1, 3, 1);
         helper.succeed();

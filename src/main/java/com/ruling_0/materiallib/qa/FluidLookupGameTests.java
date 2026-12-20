@@ -18,7 +18,7 @@ import com.ruling_0.materiallib.api.ShapeRegistry;
 public class FluidLookupGameTests {
 
     @GameTest(timeoutTicks = 20, batch = "materiallib.fluids")
-    public static void findFluidStackIsNullForAMissingFluid(GameTestHelper helper) {
+    public static void findLookupsAreNullForAMissingFluid(GameTestHelper helper) {
         helper.assumeTrue(Config.registerExamples, "registerExamples is off");
         Shape gas = ShapeRegistry.instance()
             .getFluidShapes()
@@ -34,7 +34,17 @@ public class FluidLookupGameTests {
         helper.assertTrue(
             MaterialLibAPI.findFluidStack(MaterialLibAPI.getMaterial("TestPalette"), gas, 144) == null,
             "TestPalette has no gas");
-        helper.assertTrue(MaterialLibAPI.findFluidStack(null, gas, 144) == null, "a null material has no fluid");
+        helper.assertTrue(MaterialLibAPI.findFluidStack(null, gas, 144) == null, "a null material has no fluid stack");
+        helper.assertTrue(MaterialLibAPI.findFluid(iron, gas) == found.getFluid(), "findFluid resolves TestIron's gas");
+        helper.assertTrue(
+            MaterialLibAPI.findFluid(MaterialLibAPI.getMaterial("TestPalette"), gas) == null,
+            "findFluid has no gas for TestPalette");
+        helper.assertTrue(MaterialLibAPI.findFluid(null, gas) == null, "a null material has no fluid");
+        try {
+            MaterialLibAPI.getFluid(MaterialLibAPI.getMaterial("TestPalette"), gas);
+            helper.fail("getFluid returned a fluid TestPalette does not generate");
+        }
+        catch (IllegalArgumentException expected) {}
         helper.succeed();
     }
 }

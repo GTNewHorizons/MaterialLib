@@ -490,14 +490,24 @@ public final class ShapeRegistry {
         return fluid == null ? null : fluidMaterials.get(fluid);
     }
 
-    /// The fluid registered for `material` in `shape`, or null when the material does not generate it. The shape
-    /// must be a fluid shape.
+    /// The fluid registered for `material` in `shape`. The shape must be a fluid shape that `material` generates.
     Fluid getFluid(Material material, Shape shape) {
+        Fluid fluid = findFluid(material, shape);
+        if (fluid == null) {
+            throw new IllegalArgumentException(
+                "Material " + material.getKey() + " does not generate fluid shape " + unification.canonical(shape));
+        }
+        return fluid;
+    }
+
+    /// Same as [#getFluid(Material, Shape)], but null when `material` does not generate `shape`.
+    Fluid findFluid(Material material, Shape shape) {
         requireResolved("look up a fluid");
         Shape canonical = unification.canonical(shape);
         if (!(canonical instanceof ShapeFluid fluid)) {
             throw new IllegalArgumentException(canonical + " is not a fluid shape");
         }
+        if (!fluid.serves(material)) return null;
         requireBound(fluid, material);
         return fluid.fluid(material);
     }
@@ -505,24 +515,13 @@ public final class ShapeRegistry {
     /// The fluid stack of `material` in `shape`, with the given volume in millibuckets, routed to the shape's
     /// canonical fluid. The shape must be a fluid shape that `material` generates.
     FluidStack getFluidStack(Material material, Shape shape, int amount) {
-        FluidStack stack = findFluidStack(material, shape, amount);
-        if (stack == null) {
-            throw new IllegalArgumentException(
-                "Material " + material.getKey() + " does not generate fluid shape " + unification.canonical(shape));
-        }
-        return stack;
+        return new FluidStack(getFluid(material, shape), amount);
     }
 
     /// Same as [#getFluidStack(Material, Shape, int)], but null when `material` does not generate `shape`.
     FluidStack findFluidStack(Material material, Shape shape, int amount) {
-        requireResolved("build a fluid stack");
-        Shape canonical = unification.canonical(shape);
-        if (!(canonical instanceof ShapeFluid fluid)) {
-            throw new IllegalArgumentException(canonical + " is not a fluid shape");
-        }
-        if (!fluid.serves(material)) return null;
-        requireBound(fluid, material);
-        return fluid.fluidStack(material, amount);
+        Fluid fluid = findFluid(material, shape);
+        return fluid == null ? null : new FluidStack(fluid, amount);
     }
 
     /// Binds a pair's fluid override at the first lookup after its mod registers the fluid. Rejects a lookup made

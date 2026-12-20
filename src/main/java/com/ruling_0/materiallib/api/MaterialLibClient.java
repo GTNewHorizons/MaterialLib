@@ -44,7 +44,9 @@ public final class MaterialLibClient {
         return !Loader.instance().hasReachedState(LoaderState.AVAILABLE);
     }
 
-    /// Renders every item shape of `material` through `renderer`. Call from a mod's client proxy.
+    /// Renders every item shape of `material` through `renderer`, which draws inside GTNHLib's standard item
+    /// transform ([com.gtnewhorizon.gtnhlib.util.ItemRenderUtil#applyStandardItemTransform]). Call from a mod's client
+    /// proxy.
     public static void setItemRenderer(Material material, IItemRenderer renderer) {
         Objects.requireNonNull(material, "material must not be null");
         Objects.requireNonNull(renderer, "renderer must not be null");

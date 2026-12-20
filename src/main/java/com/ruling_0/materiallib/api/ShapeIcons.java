@@ -49,8 +49,7 @@ final class ShapeIcons {
     /// The directory holding resource-pack override art inside a resource domain; see [#overridePath].
     static final String OVERRIDE_DIR = "mloverrides/";
 
-    /// The resource domain whose file at an icon path outranks the file at the same path in the path's own domain;
-    /// see [TextureSet].
+    /// The domain used to override normal domains in paths.
     static final String PREFERRED_DOMAIN = MaterialLib.MODID;
 
     /// The texture paths of one material's stack, in draw order: the resolved base, the numbered layers above it, the

@@ -137,11 +137,9 @@ a material-specific `_TOP` over its TextureSet's base.
 > - Palettes are placed in
 > `assets/<modid>/textures/palettes/<MaterialName>.png`,
 > matching the name's case.
-> - Every path above is first looked up under the `materiallib`
-> domain, which is reserved for resource packs. A texture there
-> replaces the one at the same path in any mod's domain, so a
-> pack's `materiallib:materials/METALLIC/gear` reskins every
-> `METALLIC` TextureSet.
+> - Every texture path is first looked up under the `materiallib`
+> for the domain. This allows resource packs to easily supply textures
+> that will apply regardless of which mod wins ownership of a given Shape.
 > - Shape textures may be animated with standard `.mcmeta`
 > files. The base, layer, top, and overlay textures of a Shape,
 > whether from a texture set or an override, **_do not_** need

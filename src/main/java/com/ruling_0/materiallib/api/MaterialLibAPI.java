@@ -136,37 +136,37 @@ public final class MaterialLibAPI {
 
     /// The itemstack of `material` in `shape`, with the given stack size. The shape must be a backed (item or
     /// block) shape that the material generates.
-    public static ItemStack getStack(Material material, Shape shape, int amount) {
+    public static @Nonnull ItemStack getStack(Material material, Shape shape, int amount) {
         return ShapeRegistry.instance().getStack(material, shape, amount);
     }
 
     /// Same as [#getStack(Material, Shape, int)], but null when `material` is null or does not generate `shape`.
-    public static ItemStack findStack(Material material, Shape shape, int amount) {
+    public static @Nullable ItemStack findStack(Material material, Shape shape, int amount) {
         return material == null ? null : ShapeRegistry.instance().findStack(material, shape, amount);
     }
 
     /// The itemstack of `material` in the given variant of `shape`, with the given stack size. The shape must be
     /// a block shape declared with [BlockShapeBuilder#variants] that the material generates.
-    public static ItemStack getStack(Material material, Shape shape, String variant, int amount) {
+    public static @Nonnull ItemStack getStack(Material material, Shape shape, String variant, int amount) {
         return ShapeRegistry.instance().getStack(material, shape, variant, amount);
     }
 
     /// The backing block of a variant-less block shape, for a consumer (e.g. worldgen) to place directly at a
     /// material's index (see [Material#getIndex]) as the block metadata. The shape must be a block shape declared
     /// with no variants.
-    public static Block getBlock(Shape shape) {
+    public static @Nonnull Block getBlock(Shape shape) {
         return ShapeRegistry.instance().getBlock(shape);
     }
 
     /// As [#getBlock(Shape)], but for one variant of a block shape declared with [BlockShapeBuilder#variants].
     /// Fails when `variant` was not declared.
-    public static Block getBlock(Shape shape, String variant) {
+    public static @Nonnull Block getBlock(Shape shape, String variant) {
         return ShapeRegistry.instance().getBlock(shape, variant);
     }
 
     /// The shape, variant, and material a MaterialLib block encodes at the given metadata, or null when `block`
     /// was not registered by MaterialLib.
-    public static BlockMaterialInfo lookupBlock(Block block, int metadata) {
+    public static @Nullable BlockMaterialInfo lookupBlock(Block block, int metadata) {
         return ShapeRegistry.instance().lookupBlock(block, metadata);
     }
 

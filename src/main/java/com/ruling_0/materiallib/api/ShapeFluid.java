@@ -201,7 +201,9 @@ public class ShapeFluid implements ServedShape {
     /// Flags `material`'s fluid untinted when a mod jar ships its override texture, so the server reports the same
     /// fill tint as the client before any icon binds. `exists` decides whether an icon path names a shipped file.
     void noteShippedOverride(Material material, Predicate<String> exists) {
-        if (exists.test(ShapeIcons.overridePath(material, name))) overrideIcons.add(material);
+        for (String path : ShapeIcons.preferredFirst(ShapeIcons.overridePath(material, name))) {
+            if (exists.test(path)) overrideIcons.add(material);
+        }
     }
 
     private static boolean isShippedBlockTexture(String path) {

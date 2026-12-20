@@ -1,5 +1,7 @@
 package com.ruling_0.materiallib.api;
 
+import static com.ruling_0.materiallib.api.TestIconPaths.NO_LAYERS;
+import static com.ruling_0.materiallib.api.TestIconPaths.NO_OVERRIDE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -9,7 +11,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Predicate;
 
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.util.IIcon;
@@ -22,12 +23,6 @@ import org.junit.jupiter.api.Test;
 class PaletteBindingTest {
 
     private static final int TINT = 0xFFFFCC00;
-
-    /// Accepts every path outside the resource-pack override directories, so a test can run with that source missing.
-    private static final Predicate<String> NO_OVERRIDE = path -> !ShapeIcons.isOverridePath(path);
-
-    /// Accepts no numbered layer sibling, bounding the layer probe of a test that otherwise accepts every path.
-    private static final Predicate<String> NO_LAYERS = path -> !path.contains(ShapeIcons.LAYER_SUFFIX);
 
     private final MaterialRegistry registry = new MaterialRegistry();
     private final RecordingRegister register = new RecordingRegister();

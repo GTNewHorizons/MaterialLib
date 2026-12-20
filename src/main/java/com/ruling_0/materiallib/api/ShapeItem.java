@@ -12,7 +12,6 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.util.IIcon;
 import net.minecraft.world.World;
 
-import com.gtnewhorizon.gtnhlib.util.ResourceUtil;
 import com.ruling_0.materiallib.MaterialLib;
 
 import cpw.mods.fml.common.registry.GameRegistry;
@@ -215,9 +214,8 @@ public class ShapeItem extends Item implements BackedShape {
 
     @SideOnly(Side.CLIENT)
     private IIcon registerBaseIcon(IIconRegister register) {
-        if (ResourceUtil.resourceExists(ResourceUtil.getCompleteItemTextureResourceLocation(baseIconPath))) {
-            return register.registerIcon(baseIconPath);
-        }
+        String path = ShapeIcons.preferredExisting(baseIconPath, true);
+        if (path != null) return register.registerIcon(path);
         if (!warnedMissingBaseIcon) {
             warnedMissingBaseIcon = true;
             MaterialLib.LOG.warn(

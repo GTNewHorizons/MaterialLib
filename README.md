@@ -112,8 +112,9 @@ nothing, but can still be the last entry used as the fallback.
 
 In either system, individual Shapes of a specific Material can
 be given custom textures through textures at
-`assets/<modid>/textures/<items|blocks>/mloverrides/<material>/<shape>.png`,
-where `<modid>` is the Material's modid.
+`assets/materiallib/textures/<items|blocks>/mloverrides/<material>/<shape>.png`.
+A mod may ship them at the same path under its own modid, where
+they apply while that mod owns the Material.
 Names match by exact case. An override is not tinted or
 palette-colored. Overrides can also replace layer, top, and
 overlay textures. If the base is overridden, all related
@@ -136,6 +137,9 @@ a material-specific `_TOP` over its TextureSet's base.
 > - Palettes are placed in
 > `assets/<modid>/textures/palettes/<MaterialName>.png`,
 > matching the name's case.
+> - Every texture path is first looked up under the `materiallib`
+> for the domain. This allows resource packs to easily supply textures
+> that will apply regardless of which mod wins ownership of a given Shape.
 > - Shape textures may be animated with standard `.mcmeta`
 > files. The base, layer, top, and overlay textures of a Shape,
 > whether from a texture set or an override, **_do not_** need

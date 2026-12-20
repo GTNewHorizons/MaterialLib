@@ -15,8 +15,8 @@ import org.junit.jupiter.api.Test;
 /// path.
 class PaletteRefTest {
 
-    /// A material's palette png is named after the material with the name's case kept. The owner's png wins, and a
-    /// png shipped only under another declaring mod's modid is used when the owner ships none.
+    /// A material's palette png is named after the material with the name's case kept. A `materiallib` png wins, then
+    /// the owner's, and a png shipped only under another declaring mod's modid is used when neither exists.
     @Test
     void aMaterialsPaletteIsThePngNamedAfterItUnderTheFirstDeclaringModidShippingOne() {
         MaterialRegistry registry = new MaterialRegistry();
@@ -26,6 +26,9 @@ class PaletteRefTest {
         ResourceLocation ownerPng = new ResourceLocation("amod", "textures/palettes/StainlessSteel.png");
         ResourceLocation otherPng = new ResourceLocation("bmod", "textures/palettes/StainlessSteel.png");
 
+        ResourceLocation packPng = new ResourceLocation("materiallib", "textures/palettes/StainlessSteel.png");
+
+        assertEquals(packPng, PaletteRef.find(owner, Set.of(packPng, ownerPng)::contains).png());
         assertEquals(ownerPng, PaletteRef.find(owner, Set.of(ownerPng, otherPng)::contains).png());
         assertEquals(otherPng, PaletteRef.find(owner, Set.of(otherPng)::contains).png());
         assertNull(PaletteRef.find(owner, location -> false));

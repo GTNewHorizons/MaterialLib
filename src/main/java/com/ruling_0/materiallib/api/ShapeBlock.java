@@ -19,7 +19,6 @@ import net.minecraft.util.IIcon;
 import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
 
-import com.gtnewhorizon.gtnhlib.util.ResourceUtil;
 import com.ruling_0.materiallib.MaterialLib;
 
 import cpw.mods.fml.common.registry.GameRegistry;
@@ -235,12 +234,11 @@ public class ShapeBlock extends Block implements BackedShape {
         return false;
     }
 
-    /// Registers [#baseTexture] if it names an existing file, or the [ShapeIcons#EMPTY_ICON] placeholder if it
-    /// does not.
+    /// Registers the first existing file of [ShapeIcons#preferredFirst]`(baseTexture)`, or the
+    /// [ShapeIcons#EMPTY_ICON] placeholder when neither exists.
     private IIcon registerBaseIcon(IIconRegister register) {
-        if (ResourceUtil.resourceExists(ResourceUtil.getCompleteBlockTextureResourceLocation(baseTexture))) {
-            return register.registerIcon(baseTexture);
-        }
+        String path = ShapeIcons.preferredExisting(baseTexture, false);
+        if (path != null) return register.registerIcon(path);
         if (!warnedMissingBaseTexture) {
             warnedMissingBaseTexture = true;
             MaterialLib.LOG.warn(

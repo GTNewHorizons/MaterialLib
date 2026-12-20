@@ -1,6 +1,10 @@
 package com.ruling_0.materiallib.api;
 
 import java.util.Collection;
+import java.util.Objects;
+
+import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 
 import net.minecraft.block.Block;
 import net.minecraft.item.ItemStack;
@@ -132,37 +136,37 @@ public final class MaterialLibAPI {
 
     /// The itemstack of `material` in `shape`, with the given stack size. The shape must be a backed (item or
     /// block) shape that the material generates.
-    public static ItemStack getStack(Material material, Shape shape, int amount) {
+    public static @Nonnull ItemStack getStack(Material material, Shape shape, int amount) {
         return ShapeRegistry.instance().getStack(material, shape, amount);
     }
 
     /// Same as [#getStack(Material, Shape, int)], but null when `material` is null or does not generate `shape`.
-    public static ItemStack findStack(Material material, Shape shape, int amount) {
+    public static @Nullable ItemStack findStack(Material material, Shape shape, int amount) {
         return material == null ? null : ShapeRegistry.instance().findStack(material, shape, amount);
     }
 
     /// The itemstack of `material` in the given variant of `shape`, with the given stack size. The shape must be
     /// a block shape declared with [BlockShapeBuilder#variants] that the material generates.
-    public static ItemStack getStack(Material material, Shape shape, String variant, int amount) {
+    public static @Nonnull ItemStack getStack(Material material, Shape shape, String variant, int amount) {
         return ShapeRegistry.instance().getStack(material, shape, variant, amount);
     }
 
     /// The backing block of a variant-less block shape, for a consumer (e.g. worldgen) to place directly at a
     /// material's index (see [Material#getIndex]) as the block metadata. The shape must be a block shape declared
     /// with no variants.
-    public static Block getBlock(Shape shape) {
+    public static @Nonnull Block getBlock(Shape shape) {
         return ShapeRegistry.instance().getBlock(shape);
     }
 
     /// As [#getBlock(Shape)], but for one variant of a block shape declared with [BlockShapeBuilder#variants].
     /// Fails when `variant` was not declared.
-    public static Block getBlock(Shape shape, String variant) {
+    public static @Nonnull Block getBlock(Shape shape, String variant) {
         return ShapeRegistry.instance().getBlock(shape, variant);
     }
 
     /// The shape, variant, and material a MaterialLib block encodes at the given metadata, or null when `block`
     /// was not registered by MaterialLib.
-    public static BlockMaterialInfo lookupBlock(Block block, int metadata) {
+    public static @Nullable BlockMaterialInfo lookupBlock(Block block, int metadata) {
         return ShapeRegistry.instance().lookupBlock(block, metadata);
     }
 
@@ -189,17 +193,28 @@ public final class MaterialLibAPI {
         return ShapeText.displayName(shape, material);
     }
 
-    /// The Forge fluid serving `material` in `shape`, or null when the material does not generate that fluid shape.
-    /// `shape` must still be a fluid shape. For a pair served by a fluid override, returns the other mod's fluid and
-    /// throws [IllegalStateException] before that fluid is registered.
-    public static Fluid getFluid(Material material, Shape shape) {
-        return ShapeRegistry.instance().getFluid(material, shape);
+    /// The Forge fluid serving `material` in `shape`. The shape must be a fluid shape that the material generates.
+    /// For a pair served by a fluid override, returns the other mod's fluid and throws [IllegalStateException] before
+    /// that fluid is registered.
+    public static @Nonnull Fluid getFluid(@Nonnull Material material, @Nonnull Shape shape) {
+        return ShapeRegistry.instance().getFluid(Objects.requireNonNull(material, "material must not be null"), shape);
+    }
+
+    /// Same as [#getFluid(Material, Shape)], but null when `material` is null or does not generate `shape`.
+    public static @Nullable Fluid findFluid(@Nullable Material material, @Nonnull Shape shape) {
+        return material == null ? null : ShapeRegistry.instance().findFluid(material, shape);
     }
 
     /// The fluid stack of `material` in `shape`, with the given volume in millibuckets. The shape must be a fluid shape
     /// that the material generates. A fluid override applies as for [#getFluid].
-    public static FluidStack getFluidStack(Material material, Shape shape, int amount) {
-        return ShapeRegistry.instance().getFluidStack(material, shape, amount);
+    public static @Nonnull FluidStack getFluidStack(@Nonnull Material material, @Nonnull Shape shape, int amount) {
+        return ShapeRegistry.instance()
+            .getFluidStack(Objects.requireNonNull(material, "material must not be null"), shape, amount);
+    }
+
+    /// Same as [#getFluidStack(Material, Shape, int)], but null when `material` is null or does not generate `shape`.
+    public static @Nullable FluidStack findFluidStack(@Nullable Material material, @Nonnull Shape shape, int amount) {
+        return material == null ? null : ShapeRegistry.instance().findFluidStack(material, shape, amount);
     }
 
     /// Queues changes to a material registered by any mod; see [MaterialEdit].

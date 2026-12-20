@@ -14,7 +14,8 @@ import cpw.mods.fml.relauncher.SideOnly;
 import org.lwjgl.opengl.GL11;
 
 /// The renderer registered for every [ShapeItem]. A stack whose material has a custom [IItemRenderer], set through
-/// [MaterialLibClient], renders through it in the views that renderer handles.
+/// [MaterialLibClient], renders through it in the views that renderer handles. Either way, the stack draws inside
+/// GTNHLib's standard item transform ([ItemRenderUtil#applyStandardItemTransform]).
 ///
 /// Every other view draws the stack's layers here, each in its [ShapeItem#getColorFromItemStack] color. Blending is on,
 /// so partly transparent layer art blends over the layers beneath it. [ShapeItem] does not ask vanilla for multiple
@@ -38,21 +39,21 @@ public final class ShapeItemRenderer implements IItemRenderer {
     @Override
     public void renderItem(ItemRenderType type, ItemStack stack, Object... data) {
         IItemRenderer renderer = customRenderer(stack, type);
+        ItemRenderUtil.applyStandardItemTransform(type);
         if (renderer != null) renderer.renderItem(type, stack, data);
         else renderLayers(type, stack);
+        ItemRenderUtil.undoStandardItemTransform(type);
     }
 
     private static void renderLayers(ItemRenderType type, ItemStack stack) {
         Item item = stack.getItem();
         GL11.glEnable(GL11.GL_BLEND);
         OpenGlHelper.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ZERO);
-        ItemRenderUtil.applyStandardItemTransform(type);
         for (int layer = 0, layers = item.getRenderPasses(stack.getItemDamage()); layer < layers; layer++) {
             int color = item.getColorFromItemStack(stack, layer);
             GL11.glColor4f((color >> 16 & 255) / 255F, (color >> 8 & 255) / 255F, (color & 255) / 255F, 1F);
             ItemRenderUtil.renderItem(type, item.getIcon(stack, layer));
         }
-        ItemRenderUtil.undoStandardItemTransform(type);
         GL11.glColor4f(1F, 1F, 1F, 1F);
         GL11.glDisable(GL11.GL_BLEND);
     }

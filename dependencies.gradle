@@ -44,7 +44,7 @@ dependencies {
     compileOnly('com.github.GTNewHorizons:Angelica:2.1.49:dev') { transitive = false }
 
     // Only for the HorizonQA game tests and migration checks in com.ruling_0.materiallib.qa.
-    compileOnly('com.github.GTNewHorizons:Horizon-QA:0.15.0:dev') { transitive = false }
+    compileOnly('com.github.GTNewHorizons:Horizon-QA:0.15.1:dev') { transitive = false }
     compileOnly('com.github.GTNewHorizons:EnderStorage:1.8.7:dev') { transitive = false }
     compileOnly('com.github.GTNewHorizons:OpenBlocks:1.12.21-GTNH:dev') { transitive = false }
 

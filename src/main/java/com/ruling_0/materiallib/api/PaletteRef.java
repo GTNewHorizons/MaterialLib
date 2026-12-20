@@ -11,9 +11,12 @@ import com.ruling_0.materiallib.MaterialLib;
 /// declarations ([#find]). The README describes the palette format.
 record PaletteRef(String modid, String name) {
 
-    /// The palette of `material`: the first png accepted by `exists`, looked up under the owner's modid and then under
-    /// each other declaration's modid in [ShapeIcons#resolvePath]'s order. Null when no png exists.
+    /// The palette of `material`: the first png accepted by `exists`, looked up under [ShapeIcons#PREFERRED_DOMAIN],
+    /// the owner's modid, and then each other declaration's modid in [ShapeIcons#resolvePath]'s order. Null when no
+    /// png exists.
     static PaletteRef find(Material material, Predicate<ResourceLocation> exists) {
+        PaletteRef preferred = new PaletteRef(ShapeIcons.PREFERRED_DOMAIN, material.getName());
+        if (exists.test(preferred.png())) return preferred;
         PaletteRef owner = new PaletteRef(material.getModId(), material.getName());
         if (exists.test(owner.png())) return owner;
         for (MaterialDeclaration other : material.otherDeclarations()) {

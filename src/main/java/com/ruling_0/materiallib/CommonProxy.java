@@ -11,6 +11,7 @@ import com.ruling_0.materiallib.api.MaterialRegistry;
 import com.ruling_0.materiallib.api.ShapeOwnerStore;
 import com.ruling_0.materiallib.api.ShapeRegistry;
 import com.ruling_0.materiallib.api.WorldMaterialIds;
+import com.ruling_0.materiallib.compat.MaterialStackStringifyHandler;
 import com.ruling_0.materiallib.examples.ExampleContent;
 import com.ruling_0.materiallib.qa.MaterialSchemeBlockNames;
 
@@ -57,6 +58,7 @@ public class CommonProxy {
         ShapeRegistry.instance().bindNamedOverrides();
         ShapeRegistry.instance().runInitConsumers();
         if (Loader.isModLoaded("horizonqa")) MaterialSchemeBlockNames.register();
+        if (Loader.isModLoaded("NotEnoughItems")) MaterialStackStringifyHandler.register();
     }
 
     public void postInit(FMLPostInitializationEvent event) {

@@ -201,8 +201,8 @@ public final class ShapeBlockRenderingHandler implements ISimpleBlockRenderingHa
     }
 
     /// Draws one layer as a standard block of `icon` tinted `color`, mirroring [RenderBlocks#renderStandardBlock]'s
-    /// dispatch. That method is not called directly: it takes its color from [ShapeBlock#colorMultiplier], which is
-    /// white for every composite, in place of the per-layer color.
+    /// dispatch. That method is not called directly: it takes its color from [ShapeBlock#colorMultiplier] in place of
+    /// the per-layer color.
     private static boolean drawWorldLayer(RenderBlocks renderer, ShapeBlock shape, int x, int y, int z, IIcon icon,
                                           int color) {
         renderer.setOverrideBlockTexture(icon);

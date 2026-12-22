@@ -358,22 +358,20 @@ public class ShapeBlock extends Block implements BackedShape {
         return icons.drawsUntinted(material.getIndex());
     }
 
+    /// The color of the [#getIcon] icon: white for a variant with a base texture, else the material's [#tintFor] tint.
+    /// A renderer that draws [#getIcon] in this color matches the block's bottom layer. On a composite, the vertex
+    /// colors of [ShapeBlockRenderingHandler] override the tint that vanilla's item renderers take from this value.
     @Override
     @SideOnly(Side.CLIENT)
     public int getRenderColor(int meta) {
-        if (rendersComposite()) {
-            return 0xFFFFFF;
-        }
+        if (baseTexture != null) return 0xFFFFFF;
         return tintFor(meta);
     }
 
     @Override
     @SideOnly(Side.CLIENT)
     public int colorMultiplier(IBlockAccess world, int x, int y, int z) {
-        if (rendersComposite()) {
-            return 0xFFFFFF;
-        }
-        return tintFor(world.getBlockMetadata(x, y, z));
+        return getRenderColor(world.getBlockMetadata(x, y, z));
     }
 
     /// Whether [ShapeBlockRenderingHandler] draws this block and supplies each layer's color itself.

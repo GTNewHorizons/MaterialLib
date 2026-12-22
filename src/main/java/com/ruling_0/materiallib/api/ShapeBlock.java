@@ -24,6 +24,9 @@ import com.ruling_0.materiallib.MaterialLib;
 import cpw.mods.fml.common.registry.GameRegistry;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
+import it.unimi.dsi.fastutil.ints.Int2ObjectMaps;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 
 /// The block backing a block [Shape]: one [Block] whose metadata is a material's global index
 /// ([Material#getIndex]), so a single block carries every material that generates the shape.
@@ -61,6 +64,7 @@ public class ShapeBlock extends Block implements BackedShape {
     private String iconNameOverride;
     private IIcon baseIcon;
     private volatile BitSet emissive = new BitSet();
+    private volatile Int2ObjectMap<IIcon> flattened = Int2ObjectMaps.emptyMap();
     private boolean warnedMissingBaseTexture;
     private int renderType = 0;
 
@@ -198,6 +202,7 @@ public class ShapeBlock extends Block implements BackedShape {
     public void registerBlockIcons(IIconRegister register) {
         if (MaterialLibClient.deferIconBinding()) {
             icons.bindPlaceholder(register);
+            flattened = Int2ObjectMaps.emptyMap();
             if (baseTexture != null) baseIcon = register.registerIcon(ShapeIcons.EMPTY_ICON);
             return;
         }
@@ -209,6 +214,7 @@ public class ShapeBlock extends Block implements BackedShape {
             baseIcon = registerBaseIcon(register);
         }
         emissive = emissiveIndices(this, served.get());
+        flattened = flattenTintedStacks(register);
         if (renderType == 0 && (hasLayeredMaterial() || !emissive.isEmpty())) {
             setRenderType(ShapeBlockRenderingHandler.RENDER_ID);
         }
@@ -232,6 +238,26 @@ public class ShapeBlock extends Block implements BackedShape {
             if (icons.layerCount(material.getIndex()) > 1) return true;
         }
         return false;
+    }
+
+    /// The [FlattenedStackSprite] of each served material whose tinted stack binds more than one layer, keyed by
+    /// material index. Empty for a variant with a base texture.
+    @SideOnly(Side.CLIENT)
+    private Int2ObjectMap<IIcon> flattenTintedStacks(IIconRegister register) {
+        Int2ObjectMap<IIcon> sprites = new Int2ObjectOpenHashMap<>();
+        if (baseTexture != null) return sprites;
+        for (Material material : served.get()) {
+            int index = material.getIndex();
+            ShapeIcons.StackPaths stack = icons.tintedStack(index);
+            if (stack == null) continue;
+            int[] tints = new int[icons.layerCount(index)];
+            for (int layer = 0; layer < tints.length; layer++) {
+                tints[layer] = layerTint(index, layer);
+            }
+            IIcon sprite = FlattenedStackSprite.register(register, stack, tints);
+            if (sprite != null) sprites.put(index, sprite);
+        }
+        return sprites;
     }
 
     /// Registers the first existing file of [ShapeIcons#preferredFirst]`(baseTexture)`, or the
@@ -305,13 +331,16 @@ public class ShapeBlock extends Block implements BackedShape {
         return iconPather != null ? iconPather.iconPath(this, material) : null;
     }
 
+    /// The base texture of a variant with one, else the [FlattenedStackSprite] of the material's stack, else the
+    /// stack's first layer.
     @Override
     @SideOnly(Side.CLIENT)
     public IIcon getIcon(int side, int meta) {
         if (baseTexture != null) {
             return baseIcon;
         }
-        return icons.get(meta);
+        IIcon flat = flattened.get(meta);
+        return flat != null ? flat : icons.get(meta);
     }
 
     @Override
@@ -358,13 +387,14 @@ public class ShapeBlock extends Block implements BackedShape {
         return icons.drawsUntinted(material.getIndex());
     }
 
-    /// The color of the [#getIcon] icon: white for a variant with a base texture, else the material's [#tintFor] tint.
-    /// A renderer that draws [#getIcon] in this color matches the block's bottom layer. On a composite, the vertex
-    /// colors of [ShapeBlockRenderingHandler] override the tint that vanilla's item renderers take from this value.
+    /// The color of the [#getIcon] icon: white for a variant with a base texture or a stack flattened into one sprite,
+    /// else the material's [#tintFor] tint. A renderer that draws [#getIcon] in this color matches the block. On a
+    /// composite, the vertex colors of [ShapeBlockRenderingHandler] override the tint that vanilla's item renderers
+    /// take from this value.
     @Override
     @SideOnly(Side.CLIENT)
     public int getRenderColor(int meta) {
-        if (baseTexture != null) return 0xFFFFFF;
+        if (baseTexture != null || flattened.containsKey(meta)) return 0xFFFFFF;
         return tintFor(meta);
     }
 

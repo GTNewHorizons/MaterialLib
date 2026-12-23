@@ -19,12 +19,10 @@ import com.ruling_0.materiallib.MaterialLib;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 
-/// A block atlas sprite holding a tinted icon stack flattened into one texture: each part multiplied by its tint, then
-/// drawn over the parts below it. It gives renderers that draw a single icon the look of the whole stack; see
-/// [ShapeBlock#getIcon].
+/// A full tinted stack baked into one block atlas sprite, for renderers that draw with [ShapeBlock#getIcon].
 ///
-/// Baking runs in Forge's custom-loader hook, like [PaletteAtlasSprite], and reads textures through
-/// [PaletteSprites#art]. Animation follows the base texture's `.mcmeta`.
+/// Each part is multiplied by its tint and drawn over the parts below it. The parts share the first part's size and
+/// animation, as [PaletteArt#layout] requires before a stack flattens.
 @SideOnly(Side.CLIENT)
 final class FlattenedStackSprite extends TextureAtlasSprite {
 
@@ -85,8 +83,6 @@ final class FlattenedStackSprite extends TextureAtlasSprite {
         }
     }
 
-    /// `parts`, in draw order and of equal size, each multiplied by the RGB tint at the same position in `tints` and
-    /// drawn over the ones before it.
     static int[] flatten(List<int[]> parts, int[] tints) {
         int[] pixels = new int[parts.get(0).length];
         for (int part = 0; part < parts.size(); part++) {

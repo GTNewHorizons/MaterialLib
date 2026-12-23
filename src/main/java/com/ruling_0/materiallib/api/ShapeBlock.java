@@ -387,10 +387,8 @@ public class ShapeBlock extends Block implements BackedShape {
         return icons.drawsUntinted(material.getIndex());
     }
 
-    /// The color of the [#getIcon] icon: white for a variant with a base texture or a stack flattened into one sprite,
-    /// else the material's [#tintFor] tint. A renderer that draws [#getIcon] in this color matches the block. On a
-    /// composite, the vertex colors of [ShapeBlockRenderingHandler] override the tint that vanilla's item renderers
-    /// take from this value.
+    /// The color of the [#getIcon] icon. White for a variant with a base texture or a stack flattened into one sprite,
+    /// else the material's [#tintFor] tint.
     @Override
     @SideOnly(Side.CLIENT)
     public int getRenderColor(int meta) {

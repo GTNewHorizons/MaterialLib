@@ -28,7 +28,8 @@ import org.lwjgl.opengl.GL11;
 /// the handler holds no state and one shared instance serves every thread of Angelica's off-thread chunk meshing.
 /// [#renderInventoryBlock] draws the layers back-to-back into the same [Tessellator] batch; [#renderWorldBlock]
 /// makes one standard-block draw per layer with explicit colors. Submitting the coplanar quads with identical
-/// vertex data lets the depth test resolve the tie in submission order instead of z-fighting.
+/// vertex data lets the depth test resolve the tie in submission order instead of z-fighting. In item forms, these
+/// vertex colors replace the GL color that vanilla's item renderers set from [ShapeBlock#getRenderColor].
 ///
 /// The bottom layer, which is the base texture or else the first material layer, draws in the solid chunk pass. Every
 /// layer above it draws in the translucent pass, so partly transparent art such as `_OVERLAY` shading blends over what

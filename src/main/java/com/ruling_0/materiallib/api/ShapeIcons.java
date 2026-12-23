@@ -76,6 +76,7 @@ final class ShapeIcons {
     }
 
     private final Int2ObjectMap<IIcon[]> layersByIndex = new Int2ObjectOpenHashMap<>();
+    private final Int2ObjectMap<StackPaths> tintedStacks = new Int2ObjectOpenHashMap<>();
     private final IntOpenHashSet topIndices = new IntOpenHashSet();
     private final IntOpenHashSet overlayIndices = new IntOpenHashSet();
     private final IntOpenHashSet overrideIndices = new IntOpenHashSet();
@@ -163,7 +164,9 @@ final class ShapeIcons {
                     continue;
                 }
             }
-            layersByIndex.put(index, registerStack(register, index, stack));
+            IIcon[] icons = registerStack(register, index, stack);
+            layersByIndex.put(index, icons);
+            if (icons.length > 1) tintedStacks.put(index, stack);
         }
         warnUnbound(unbound, generating, shapeNameCandidates);
     }
@@ -172,6 +175,7 @@ final class ShapeIcons {
     /// See [MaterialLibClient#deferIconBinding].
     void bindPlaceholder(IIconRegister register) {
         layersByIndex.clear();
+        tintedStacks.clear();
         topIndices.clear();
         overlayIndices.clear();
         overrideIndices.clear();
@@ -208,6 +212,11 @@ final class ShapeIcons {
     int layerCount(int index) {
         IIcon[] layers = layersByIndex.get(index);
         return layers != null ? layers.length : 1;
+    }
+
+    /// The paths of a material index's stack when it binds more than one layer through the tint path, else null.
+    StackPaths tintedStack(int index) {
+        return tintedStacks.get(index);
     }
 
     /// Whether `layer` is the trailing `_OVERLAY` layer of a material index's stack.

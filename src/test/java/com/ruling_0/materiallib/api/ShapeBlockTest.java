@@ -24,7 +24,7 @@ class ShapeBlockTest {
         null);
 
     @Test
-    void aCompositeRendersInBothPassesAndReportsWhite() {
+    void aCompositeRendersInBothPassesAndItsBaseTextureReportsWhite() {
         withBaseTexture.setRenderType(ShapeBlockRenderingHandler.RENDER_ID);
 
         assertEquals(1, withBaseTexture.getRenderBlockPass());

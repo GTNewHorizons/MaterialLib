@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
+import java.nio.file.Files;
 import java.util.List;
 import java.util.Map;
 
@@ -174,5 +175,49 @@ class WorldMaterialIdsTest {
         WorldMaterialIds.check(resolved, "", dir);
 
         assertEquals(3, WorldMaterialIds.currentListVersion());
+    }
+
+    @Test
+    void checkRefusesAStoreOrTransitionsLinkedOutsideTheWorld() throws Exception {
+        MaterialRegistry resolved = resolvedWith("Iron");
+        File store = new File(dir, "world/materiallib");
+        File transitions = new File(store, "transitions");
+        File outside = new File(dir, "outside");
+        assertTrue(store.getParentFile().mkdir() && outside.mkdir());
+
+        linkDirectory(store, outside);
+        assertThrows(IllegalStateException.class, () -> WorldMaterialIds.check(resolved, "", store));
+        assertEquals(0, outside.list().length);
+        Files.delete(store.toPath());
+
+        assertTrue(store.mkdir());
+        linkDirectory(transitions, outside);
+        assertThrows(IllegalStateException.class, () -> WorldMaterialIds.check(resolved, "", store));
+        Files.delete(transitions.toPath());
+    }
+
+    @Test
+    void checkDoesNotWriteThroughALinkedTempFile() throws Exception {
+        File victim = new File(dir, "victim.txt");
+        Files.writeString(victim.toPath(), "untouched");
+        Files.createLink(new File(dir, "material-ids.json.tmp").toPath(), victim.toPath());
+
+        WorldMaterialIds.check(resolvedWith("Iron"), "", dir);
+
+        assertEquals("untouched", Files.readString(victim.toPath()));
+    }
+
+    /// Links with a junction on Windows, where a symbolic link takes administrator rights. JUnit cannot clean up a
+    /// junction, so a test deletes its own.
+    private static void linkDirectory(File link, File target) throws Exception {
+        if (File.separatorChar == '/') {
+            Files.createSymbolicLink(link.toPath(), target.toPath());
+            return;
+        }
+        Process mklink = new ProcessBuilder("cmd", "/c", "mklink", "/J", link.getPath(), target.getPath())
+            .redirectErrorStream(true)
+            .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+            .start();
+        assertEquals(0, mklink.waitFor());
     }
 }

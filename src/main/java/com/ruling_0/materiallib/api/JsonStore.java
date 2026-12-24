@@ -7,6 +7,7 @@ import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -19,7 +20,8 @@ import com.google.gson.JsonParseException;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 
 /// The file machinery shared by MaterialLib's JSON stores: Gson parsing with a wrapped corrupt-file error,
-/// and an atomic write through a temp file so a crash mid-write never truncates the store.
+/// and an atomic write through a temp file so a crash mid-write never truncates the store. The temp file is always
+/// created anew, so a link left in its place is not followed.
 final class JsonStore {
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -44,7 +46,9 @@ final class JsonStore {
             File parent = file.getParentFile();
             if (parent != null) Files.createDirectories(parent.toPath());
             File temp = new File(parent, file.getName() + ".tmp");
-            try (Writer writer = Files.newBufferedWriter(temp.toPath(), StandardCharsets.UTF_8)) {
+            Files.deleteIfExists(temp.toPath());
+            try (Writer writer = Files
+                .newBufferedWriter(temp.toPath(), StandardCharsets.UTF_8, StandardOpenOption.CREATE_NEW)) {
                 GSON.toJson(data, writer);
             }
             Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);

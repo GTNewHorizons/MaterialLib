@@ -17,7 +17,7 @@ import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 /// [Material]). A shape token is matched exactly and case-sensitively against the registered names, which are an
 /// item shape's name, a variant-less block shape's name, or one variant block's `<shapeName>_<variant>` (see
 /// [ShapeNaming#variantBlockName]). Fluid shapes are not among them. A lookup matching nothing returns null or an
-/// empty list and logs an error.
+/// empty list and logs an error, except in [#findStack].
 ///
 /// The lookups read the resolved registries through caches built on first call. They run from a consuming mod's
 /// preInit only when its `@Mod` dependencies order it after materiallib, from init onwards in any case, and never
@@ -50,24 +50,25 @@ public final class StackResolver {
     /// The itemstack of the named material in the named shape, with the given stack size. Null when either name
     /// matches nothing, or when the material does not generate the shape.
     public static ItemStack getStack(String materialName, String shapeToken, int amount) {
+        ItemStack stack = findStack(materialName, shapeToken, amount);
+        if (stack == null) {
+            String reason = materialIndex().get(materialName) == null ? "no such material" :
+                shapeIndex().get(shapeToken) == null ? "no such item or block shape" :
+                    "that material does not generate that shape";
+            MaterialLib.LOG.error("Cannot resolve {}:{}: {}", materialName, shapeToken, reason);
+        }
+        return stack;
+    }
+
+    /// As [#getStack], without logging a miss. For names sent by a player.
+    public static ItemStack findStack(String materialName, String shapeToken, int amount) {
         Material material = materialIndex().get(materialName);
-        if (material == null) {
-            MaterialLib.LOG.error("Cannot resolve {}:{}: no such material", materialName, shapeToken);
-            return null;
-        }
+        if (material == null) return null;
         BackedShape shape = shapeIndex().get(shapeToken);
-        if (shape == null) {
-            MaterialLib.LOG.error("Cannot resolve {}:{}: no such item or block shape", materialName, shapeToken);
-            return null;
-        }
+        if (shape == null) return null;
         ItemStack overridden = ShapeRegistry.instance().overrideStack(material, shape, amount);
         if (overridden != null) return overridden;
-        if (!shape.serves(material)) {
-            MaterialLib.LOG
-                .error("Cannot resolve {}:{}: that material does not generate that shape", materialName, shapeToken);
-            return null;
-        }
-        return shape.getStack(material, amount);
+        return shape.serves(material) ? shape.getStack(material, amount) : null;
     }
 
     /// The block shapes `shapeToken` names: the one registered under it, or every variant block registered as

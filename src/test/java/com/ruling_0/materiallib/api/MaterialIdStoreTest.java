@@ -3,6 +3,7 @@ package com.ruling_0.materiallib.api;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
 import java.nio.charset.StandardCharsets;
@@ -139,12 +140,15 @@ class MaterialIdStoreTest {
     }
 
     @Test
-    void readingAKeyWithAColonFailsLoudly() throws Exception {
-        Files.write(
-            file().toPath(),
-            "{\"version\":1,\"listVersion\":1,\"hash\":\"x\",\"materials\":{\"amod:Iron\":0}}"
-                .getBytes(StandardCharsets.UTF_8));
+    void readingAKeyThatIsNoValidNameFailsWithoutRepeatingIt() throws Exception {
+        for (String key : List.of("amod:Iron", "Iron\\nforged", "Iron\\u001b[2J")) {
+            Files.write(
+                file().toPath(),
+                ("{\"version\":1,\"listVersion\":1,\"hash\":\"x\",\"materials\":{\"" + key + "\":0}}")
+                    .getBytes(StandardCharsets.UTF_8));
 
-        assertThrows(IllegalStateException.class, () -> MaterialIdStore.read(file()));
+            String message = assertThrows(IllegalStateException.class, () -> MaterialIdStore.read(file())).getMessage();
+            assertTrue(message.endsWith("(index 0 has an invalid material name)"), message);
+        }
     }
 }

@@ -29,21 +29,22 @@ final class Names {
     }
 
     /// Validates an identifier component and returns it. Identifiers must be non-null, non-empty, and free of
-    /// whitespace and ':' (the key separator).
+    /// whitespace, control characters, and ':' (the key separator).
     static String validate(String type, String value) {
         if (value == null) throw new IllegalArgumentException(type + " must not be null");
         if (value.isEmpty()) throw new IllegalArgumentException(type + " must not be empty");
         if (hasInvalidChars(value)) {
-            throw new IllegalArgumentException(type + " \"" + value + "\" must not contain ':' or whitespace");
+            throw new IllegalArgumentException(
+                type + " \"" + value + "\" must not contain ':', whitespace, or control characters");
         }
         return value;
     }
 
-    /// Whether `value` contains ':' or whitespace, the characters excluded from identifiers.
+    /// Whether `value` contains ':', whitespace, or a control character, the characters excluded from identifiers.
     static boolean hasInvalidChars(String value) {
         for (int i = 0; i < value.length(); i++) {
             char c = value.charAt(i);
-            if (c == ':' || Character.isWhitespace(c)) {
+            if (c == ':' || Character.isWhitespace(c) || Character.isISOControl(c)) {
                 return true;
             }
         }

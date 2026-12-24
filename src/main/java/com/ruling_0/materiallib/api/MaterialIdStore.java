@@ -65,16 +65,15 @@ public final class MaterialIdStore {
         return MaterialRegistry.contentHash(lines);
     }
 
-    /// Rejects an assignment whose keys are not bare material names or whose indices are not exactly
+    /// Rejects an assignment whose keys are not valid material names or whose indices are not exactly
     /// 0..n-1.
     private static void validateIndices(File file, Map<String, Integer> materials) {
         IntSet used = new IntOpenHashSet();
         for (Map.Entry<String, Integer> entry : materials.entrySet()) {
-            if (entry.getKey().indexOf(':') >= 0) {
-                throw new IllegalStateException(
-                    corrupt(file) + " (" + entry.getKey() + " is not a bare material name)");
-            }
             Integer index = entry.getValue();
+            if (Names.hasInvalidChars(entry.getKey())) {
+                throw new IllegalStateException(corrupt(file) + " (index " + index + " has an invalid material name)");
+            }
             if (index == null || index < 0 || index >= materials.size()) {
                 throw new IllegalStateException(
                     corrupt(file) + " (" + entry.getKey() + " has an invalid index " + index + ")");

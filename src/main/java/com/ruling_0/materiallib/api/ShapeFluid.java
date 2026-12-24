@@ -70,8 +70,8 @@ public class ShapeFluid implements ServedShape {
     private final Set<Material> warnedMissingIcon = new ReferenceOpenHashSet<>();
     private final Set<Material> overrideIcons = new ReferenceOpenHashSet<>();
 
-    /// Creates a fluid shape. Identifiers must be non-empty and free of ':' and whitespace. The fluid's display name
-    /// comes from the shape's [StandardProperties#LOCALIZATION_FORMAT_KEY].
+    /// Creates a fluid shape. Identifiers must be non-empty and free of ':', whitespace, and control characters. The
+    /// fluid's display name comes from the shape's [StandardProperties#LOCALIZATION_FORMAT_KEY].
     public ShapeFluid(String modid, String name) {
         this(modid, name, null, null);
     }

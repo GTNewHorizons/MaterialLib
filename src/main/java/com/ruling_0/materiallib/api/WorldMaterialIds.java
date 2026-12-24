@@ -34,7 +34,8 @@ public final class WorldMaterialIds {
     /// registry's assignment, and loads the world's transition chain into [#transitions]. A world with no store
     /// adopts the current assignment at list version 1. A matching hash and override digest leave the store
     /// untouched. A mismatch saves the transition from the stored version and advances the store. Throws
-    /// [IllegalStateException] on a corrupt store or transition file, or when either cannot be written.
+    /// [IllegalStateException] on a corrupt store or transition file, on a transition chain ending at an unassigned
+    /// index, or when a file cannot be written.
     public static void check(MaterialRegistry registry, ShapeRegistry shapes, File dir) {
         check(registry, shapes.getOverrideDigest(), dir);
     }
@@ -82,7 +83,9 @@ public final class WorldMaterialIds {
                     diff.describeRemoved());
             }
         }
-        transitions = MaterialIdTransitions.load(new File(dir, MaterialIdTransitions.DIRECTORY));
+        MaterialIdTransitions loaded = MaterialIdTransitions.load(new File(dir, MaterialIdTransitions.DIRECTORY));
+        loaded.requireAssignedTargets(currentListVersion, current.size());
+        transitions = loaded;
     }
 
     /// Compares the stored assignment against the current one by material name: a name now at a different

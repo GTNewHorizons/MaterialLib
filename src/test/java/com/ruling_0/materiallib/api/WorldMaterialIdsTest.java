@@ -2,6 +2,7 @@ package com.ruling_0.materiallib.api;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
@@ -150,5 +151,28 @@ class WorldMaterialIdsTest {
         assertTrue(WorldMaterialIds.transitions()
             .remap(1, 2)
             .isEmpty());
+    }
+
+    @Test
+    void checkRejectsATransitionToAnUnassignedIndex() {
+        MaterialRegistry resolved = resolvedWith("Iron");
+        MaterialIdStore.write(storeFile(), 2, resolved.getContentHash(), "", resolved.getAssignedIndices());
+        MaterialIdTransitions.write(transitionsDir(), 1, 2, Map.of(0, 1), List.of());
+
+        assertThrows(IllegalStateException.class, () -> WorldMaterialIds.check(resolved, "", dir));
+    }
+
+    /// Only the index at the end of the chain has to be assigned: a step may move a material past the end of the
+    /// current assignment when a later step moves it back or removes it.
+    @Test
+    void checkAcceptsAnUnassignedIndexThatALaterTransitionLeaves() {
+        MaterialRegistry resolved = resolvedWith("Iron");
+        MaterialIdStore.write(storeFile(), 3, resolved.getContentHash(), "", resolved.getAssignedIndices());
+        MaterialIdTransitions.write(transitionsDir(), 1, 2, Map.of(0, 1, 1, 2), List.of());
+        MaterialIdTransitions.write(transitionsDir(), 2, 3, Map.of(1, 0), List.of(2));
+
+        WorldMaterialIds.check(resolved, "", dir);
+
+        assertEquals(3, WorldMaterialIds.currentListVersion());
     }
 }

@@ -31,13 +31,11 @@ public class CommonProxy {
     public void preInit(FMLPreInitializationEvent event) {
         Config.synchronizeConfiguration(event.getSuggestedConfigurationFile());
 
-        MaterialLib.LOG.info("MaterialLib version " + Tags.VERSION);
-
         FluidPickupHandler.register();
         if (Config.registerExamples) {
             MinecraftForge.EVENT_BUS.register(new ExampleContent());
         }
-        MaterialLib.LOG.info("Collecting registrations from MaterialRegistrationEvent handlers");
+        MaterialLib.LOG.debug("Collecting registrations from MaterialRegistrationEvent handlers");
         MaterialRegistrationEvent registration = new MaterialRegistrationEvent();
         MinecraftForge.EVENT_BUS.post(registration);
         lateHandlerCheck = LateHandlerCheck.snapshot(registration);

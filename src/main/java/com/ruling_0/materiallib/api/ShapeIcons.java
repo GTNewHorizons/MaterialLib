@@ -3,6 +3,7 @@ package com.ruling_0.materiallib.api;
 import java.util.BitSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
@@ -16,6 +17,7 @@ import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 
 /// The per-material icon layer stacks of an item or block shape, keyed by material index. Once [#bind] has run, [#get]
 /// and [#layer] never return null: an index that bound no icon resolves to the transparent [#EMPTY_ICON] placeholder.
@@ -51,6 +53,8 @@ final class ShapeIcons {
 
     /// The domain used to override normal domains in paths.
     static final String PREFERRED_DOMAIN = MaterialLib.MODID;
+
+    private static final Set<String> UNBOUND_WARNINGS = new ObjectOpenHashSet<>();
 
     /// The texture paths of one material's stack, in draw order: the resolved base, the numbered layers above it, the
     /// `_TOP`, and the `_OVERLAY`. `top` and `overlay` are null when the stack lacks that layer.
@@ -189,11 +193,13 @@ final class ShapeIcons {
         return material.getShapes().isEmpty();
     }
 
+    /// Warns once per distinct message, since shapes can share art names and every resource reload binds again.
     private void warnUnbound(List<String> unbound, int total, List<String> shapeNameCandidates) {
         if (unbound == null) return;
         int examples = Math.min(unbound.size(), 5);
-        MaterialLib.LOG.warn("No {} icon resolved under {} for {}/{} materials (e.g. {})", isItem ? "item" : "block",
-            shapeNameCandidates, unbound.size(), total, String.join(", ", unbound.subList(0, examples)));
+        String warning = "No " + (isItem ? "item" : "block") + " icon resolved under " + shapeNameCandidates + " for " +
+            unbound.size() + "/" + total + " materials (e.g. " + String.join(", ", unbound.subList(0, examples)) + ")";
+        if (UNBOUND_WARNINGS.add(warning)) MaterialLib.LOG.warn(warning);
     }
 
     /// The first layer's icon for a material index, or the empty placeholder if none resolved.

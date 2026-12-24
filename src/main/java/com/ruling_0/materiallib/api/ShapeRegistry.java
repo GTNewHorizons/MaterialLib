@@ -678,7 +678,7 @@ public final class ShapeRegistry {
                 handle.bind(item);
             }
         }
-        MaterialLib.LOG.info("Registered {} empty container items", owners.size());
+        MaterialLib.LOG.debug("Registered {} empty container items", owners.size());
     }
 
     private void requireRegistration(String what) {
@@ -792,7 +792,7 @@ public final class ShapeRegistry {
         for (ShapeFluid fluid : fluidShapes) {
             count += fluid.registerBlocks();
         }
-        MaterialLib.LOG.info("Registered {} placeable fluid blocks", count);
+        MaterialLib.LOG.debug("Registered {} placeable fluid blocks", count);
     }
 
     /// Logs the divergence of each fluid shape that lost the election for `canonical`'s name; see
@@ -811,7 +811,7 @@ public final class ShapeRegistry {
         for (ShapeFluidInContainer container : containerShapes) {
             if (!owned.contains(container)) registerFluidContainers(container);
         }
-        MaterialLib.LOG.info("Registered fluid containers for {} shapes", containerShapes.size());
+        MaterialLib.LOG.debug("Registered fluid containers for {} shapes", containerShapes.size());
     }
 
     private void registerFluidContainers(ShapeFluidInContainer container) {

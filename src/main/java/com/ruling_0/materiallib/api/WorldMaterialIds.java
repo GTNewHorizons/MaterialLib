@@ -81,10 +81,10 @@ public final class WorldMaterialIds {
                 MaterialLib.LOG.warn(
                     "This world was saved under a different material id assignment; advancing it to list version {}. " +
                         "Chunks and player data are remapped as they are read, from whichever version they were saved " +
-                        "under. Moved: {}. Deleted: {} -- placed blocks of these become air. Stacks kept outside chunks " +
-                        "and player data are not remapped.",
+                        "under. {} materials moved. Deleted: {} -- placed blocks of these become air. Stacks kept outside " +
+                        "chunks and player data are not remapped.",
                     to,
-                    diff.describeMoved(),
+                    diff.moved().size(),
                     diff.describeRemoved());
             }
         }
@@ -146,14 +146,6 @@ public final class WorldMaterialIds {
                 indices.add(removal.index());
             }
             return indices;
-        }
-
-        List<String> describeMoved() {
-            List<String> notes = new ArrayList<>();
-            for (Move move : moved) {
-                notes.add(move.name() + " (" + move.oldIndex() + " -> " + move.newIndex() + ")");
-            }
-            return notes;
         }
 
         List<String> describeRemoved() {

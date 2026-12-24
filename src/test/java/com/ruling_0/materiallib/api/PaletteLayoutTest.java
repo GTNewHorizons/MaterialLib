@@ -66,16 +66,18 @@ class PaletteLayoutTest {
         assertEquals(new PaletteArt.Layout(false, List.of(LAYER), null), layout(List.of(LAYER), null, null));
     }
 
-    /// A strip without metadata, a frame list naming a frame past its strip, and an unusable overlay are each left
-    /// out, and the base still flattens with what remains.
+    /// A strip without metadata, a frame list naming a frame past its strip, malformed metadata, and an unusable
+    /// overlay are each left out, and the base still flattens with what remains.
     @Test
     void unusableArtIsLeftOutWithoutBlockingFlattening() throws IOException {
         serve(BASE, 1, 1, null);
         serve(LAYER, 1, 2, null);
         serve(LAYER2, 1, 2, animation(20, new AnimationFrame(0), new AnimationFrame(2)));
+        serve(TOP, 1, 1, null);
+        resources.breakMetadata(PngResources.itemPng(TOP));
         serve(OVERLAY, 1, 2, null);
 
-        assertEquals(new PaletteArt.Layout(true, List.of(), null), layout(List.of(LAYER, LAYER2), null, OVERLAY));
+        assertEquals(new PaletteArt.Layout(true, List.of(), null), layout(List.of(LAYER, LAYER2), TOP, OVERLAY));
     }
 
     private PaletteArt.Layout layout(List<String> layers, String top, String overlay) {

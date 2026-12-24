@@ -10,6 +10,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import com.ruling_0.materiallib.MaterialLib;
+
 import it.unimi.dsi.fastutil.ints.Int2IntMap;
 import it.unimi.dsi.fastutil.ints.Int2IntMaps;
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
@@ -45,7 +47,41 @@ public final class MaterialIdTransitions {
     /// Same as [#compose], memoized per span. The returned map is unmodifiable.
     public Int2IntMap remap(int fromVersion, int toVersion) {
         long span = ((long) fromVersion << 32) | (toVersion & 0xFFFFFFFFL);
-        return remaps.computeIfAbsent(span, key -> Int2IntMaps.unmodifiable(compose(fromVersion, toVersion)));
+        return remaps.computeIfAbsent(span, key -> {
+            Int2IntMap remap = compose(fromVersion, toVersion);
+            if (!remap.isEmpty()) logMigration(fromVersion, toVersion, remap);
+            return Int2IntMaps.unmodifiable(remap);
+        });
+    }
+
+    private static void logMigration(int fromVersion, int toVersion, Int2IntMap remap) {
+        int removed = 0;
+        for (int target : remap.values()) {
+            if (target == DELETE) removed++;
+        }
+        MaterialLib.LOG.info(
+            "Migrating saved data from material id list version {} to {}: {} materials moved, {} removed, as listed in " +
+                "the world's {}/{} folder",
+            fromVersion,
+            toVersion,
+            remap.size() - removed,
+            removed,
+            MaterialLib.MODID,
+            DIRECTORY);
+    }
+
+    /// Checks that every index moved on the way to list version `toVersion` ends below `materialCount` or removed.
+    /// Throws [IllegalStateException] otherwise.
+    void requireAssignedTargets(int toVersion, int materialCount) {
+        for (int from = toVersion - 1; stepsByFromVersion.containsKey(from); from--) {
+            for (Int2IntMap.Entry entry : compose(from, toVersion).int2IntEntrySet()) {
+                if (entry.getIntValue() < materialCount) continue;
+                throw new IllegalStateException(
+                    "The world's material id transitions move index " + entry.getIntKey() + " of list version " + from +
+                        " to " + entry.getIntValue() + ", but only " + materialCount +
+                        " materials are assigned. Fix or restore the transition files.");
+            }
+        }
     }
 
     /// Loads every transition file in `dir`; a missing directory yields an empty chain. Throws

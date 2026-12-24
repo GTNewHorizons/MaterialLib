@@ -155,7 +155,7 @@ public final class MaterialRegistry {
             assignedOwners.put(name, ownerModid);
             material.unify(ownerModid);
             for (MaterialDeclaration other : material.otherDeclarations()) {
-                MaterialLib.LOG.info("Unified material {}:{} onto owner {}", other.modid(), name, ownerModid);
+                MaterialLib.LOG.debug("Unified material {}:{} onto owner {}", other.modid(), name, ownerModid);
             }
         }
     }

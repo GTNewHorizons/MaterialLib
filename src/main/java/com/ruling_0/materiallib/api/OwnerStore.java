@@ -27,7 +27,7 @@ final class OwnerStore {
         JsonStore.write(file, data, failMessage);
     }
 
-    /// Rejects an assignment whose owner is not a valid modid: null, empty, or containing ':' or whitespace.
+    /// Rejects an assignment whose owner is not a valid modid: null, empty, or rejected by [Names#hasInvalidChars].
     private static void validateOwners(String corruptMessage, Map<String, String> owners) {
         for (Map.Entry<String, String> entry : owners.entrySet()) {
             String owner = entry.getValue();

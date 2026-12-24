@@ -92,7 +92,7 @@ final class ShapeUnification {
             for (ServedShape candidate : candidates) {
                 if (candidate != canonical) {
                     aliasToCanonical.put(candidate, canonical);
-                    MaterialLib.LOG.info("Unified shape {}:{} onto owner {}", candidate.getModId(), name, ownerModid);
+                    MaterialLib.LOG.debug("Unified shape {}:{} onto owner {}", candidate.getModId(), name, ownerModid);
                 }
             }
             requireIdenticalVariants(name, candidates, canonical);

@@ -2,9 +2,11 @@ package com.ruling_0.materiallib.api;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
+import java.nio.file.Files;
 import java.util.List;
 import java.util.Map;
 
@@ -150,5 +152,72 @@ class WorldMaterialIdsTest {
         assertTrue(WorldMaterialIds.transitions()
             .remap(1, 2)
             .isEmpty());
+    }
+
+    @Test
+    void checkRejectsATransitionToAnUnassignedIndex() {
+        MaterialRegistry resolved = resolvedWith("Iron");
+        MaterialIdStore.write(storeFile(), 2, resolved.getContentHash(), "", resolved.getAssignedIndices());
+        MaterialIdTransitions.write(transitionsDir(), 1, 2, Map.of(0, 1), List.of());
+
+        assertThrows(IllegalStateException.class, () -> WorldMaterialIds.check(resolved, "", dir));
+    }
+
+    /// Only the index at the end of the chain has to be assigned: a step may move a material past the end of the
+    /// current assignment when a later step moves it back or removes it.
+    @Test
+    void checkAcceptsAnUnassignedIndexThatALaterTransitionLeaves() {
+        MaterialRegistry resolved = resolvedWith("Iron");
+        MaterialIdStore.write(storeFile(), 3, resolved.getContentHash(), "", resolved.getAssignedIndices());
+        MaterialIdTransitions.write(transitionsDir(), 1, 2, Map.of(0, 1, 1, 2), List.of());
+        MaterialIdTransitions.write(transitionsDir(), 2, 3, Map.of(1, 0), List.of(2));
+
+        WorldMaterialIds.check(resolved, "", dir);
+
+        assertEquals(3, WorldMaterialIds.currentListVersion());
+    }
+
+    @Test
+    void checkRefusesAStoreOrTransitionsLinkedOutsideTheWorld() throws Exception {
+        MaterialRegistry resolved = resolvedWith("Iron");
+        File store = new File(dir, "world/materiallib");
+        File transitions = new File(store, "transitions");
+        File outside = new File(dir, "outside");
+        assertTrue(store.getParentFile().mkdir() && outside.mkdir());
+
+        linkDirectory(store, outside);
+        assertThrows(IllegalStateException.class, () -> WorldMaterialIds.check(resolved, "", store));
+        assertEquals(0, outside.list().length);
+        Files.delete(store.toPath());
+
+        assertTrue(store.mkdir());
+        linkDirectory(transitions, outside);
+        assertThrows(IllegalStateException.class, () -> WorldMaterialIds.check(resolved, "", store));
+        Files.delete(transitions.toPath());
+    }
+
+    @Test
+    void checkDoesNotWriteThroughALinkedTempFile() throws Exception {
+        File victim = new File(dir, "victim.txt");
+        Files.writeString(victim.toPath(), "untouched");
+        Files.createLink(new File(dir, "material-ids.json.tmp").toPath(), victim.toPath());
+
+        WorldMaterialIds.check(resolvedWith("Iron"), "", dir);
+
+        assertEquals("untouched", Files.readString(victim.toPath()));
+    }
+
+    /// Links with a junction on Windows, where a symbolic link takes administrator rights. JUnit cannot clean up a
+    /// junction, so a test deletes its own.
+    private static void linkDirectory(File link, File target) throws Exception {
+        if (File.separatorChar == '/') {
+            Files.createSymbolicLink(link.toPath(), target.toPath());
+            return;
+        }
+        Process mklink = new ProcessBuilder("cmd", "/c", "mklink", "/J", link.getPath(), target.getPath())
+            .redirectErrorStream(true)
+            .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+            .start();
+        assertEquals(0, mklink.waitFor());
     }
 }

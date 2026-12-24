@@ -7,6 +7,7 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -20,11 +21,14 @@ import net.minecraft.client.resources.data.AnimationMetadataSection;
 import net.minecraft.client.resources.data.IMetadataSection;
 import net.minecraft.util.ResourceLocation;
 
+import com.google.gson.JsonSyntaxException;
+
 /// Serves pngs and their animation metadata from memory in place of the client's resource packs.
 final class PngResources implements IResourceManager {
 
     private final Map<ResourceLocation, byte[]> pngs = new HashMap<>();
     private final Map<ResourceLocation, AnimationMetadataSection> animations = new HashMap<>();
+    private final Set<ResourceLocation> malformed = new HashSet<>();
 
     void put(ResourceLocation location, int width, int height, int[] argb,
              AnimationMetadataSection animation) throws IOException {
@@ -34,6 +38,11 @@ final class PngResources implements IResourceManager {
         ImageIO.write(image, "png", bytes);
         pngs.put(location, bytes.toByteArray());
         if (animation != null) animations.put(location, animation);
+    }
+
+    /// Makes the metadata of the png at `location` fail to parse, as a malformed `.mcmeta` does.
+    void breakMetadata(ResourceLocation location) {
+        malformed.add(location);
     }
 
     boolean has(ResourceLocation location) {
@@ -60,6 +69,7 @@ final class PngResources implements IResourceManager {
 
             @Override
             public IMetadataSection getMetadata(String name) {
+                if (malformed.contains(location)) throw new JsonSyntaxException("malformed");
                 return animation;
             }
         };

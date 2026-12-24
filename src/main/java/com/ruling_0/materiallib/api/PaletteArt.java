@@ -98,19 +98,26 @@ final class PaletteArt {
         boolean flattened = true;
         List<String> layers = new ArrayList<>();
         for (String path : stack.paletteLayers()) {
-            Usable layer = usable(manager, isItem, path);
-            if (layer == null) {
-                MaterialLib.LOG.warn(
-                    "Leaving {} out of {}: unreadable, or neither a square texture nor an animation strip", path,
-                    stack.base());
-                continue;
-            }
+            Usable layer = usablePart(manager, isItem, path, stack);
+            if (layer == null) continue;
             layers.add(path);
             flattened &= layer.linesUpWith(base);
         }
-        Usable overlay = stack.overlay() != null ? usable(manager, isItem, stack.overlay()) : null;
+        Usable overlay = stack.overlay() != null ? usablePart(manager, isItem, stack.overlay(), stack) : null;
         if (overlay != null) flattened &= overlay.linesUpWith(base);
         return new Layout(flattened, List.copyOf(layers), overlay != null ? stack.overlay() : null);
+    }
+
+    /// As [#usable], logging a warning when the texture is left out of `stack`.
+    private Usable usablePart(IResourceManager manager, boolean isItem, String path, ShapeIcons.StackPaths stack) {
+        Usable part = usable(manager, isItem, path);
+        if (part == null) {
+            MaterialLib.LOG.warn(
+                "Leaving {} out of {}: unreadable, or neither a square texture nor an animation strip",
+                path,
+                stack.base());
+        }
+        return part;
     }
 
     private Usable usable(IResourceManager manager, boolean isItem, String path) {
@@ -126,16 +133,19 @@ final class PaletteArt {
         return track != null ? new Usable(texture, track) : null;
     }
 
+    /// Decodes the png and animation metadata of `resource`. Reports malformed content as an [IOException], including
+    /// the unchecked exception Gson throws for a malformed `.mcmeta`, because an unchecked exception during icon
+    /// registration makes the game deselect every resource pack.
     private static Texture read(IResource resource) throws IOException {
-        BufferedImage image;
         try (InputStream stream = resource.getInputStream()) {
-            image = ImageIO.read(stream);
+            BufferedImage image = ImageIO.read(stream);
+            if (image == null) throw new IOException("no image reader accepted the file");
+            return new Texture(image.getWidth(), image.getHeight(), argb(image),
+                (AnimationMetadataSection) resource.getMetadata("animation"));
         }
-        if (image == null) throw new IOException("no image reader accepted the file");
-        int width = image.getWidth();
-        int height = image.getHeight();
-        int[] argb = argb(image);
-        return new Texture(width, height, argb, (AnimationMetadataSection) resource.getMetadata("animation"));
+        catch (RuntimeException e) {
+            throw new IOException("malformed png or .mcmeta", e);
+        }
     }
 
     /// The pixels of `image` as ARGB, row by row. Gray samples are read as stored, keeping the high byte of a 16-bit

@@ -86,8 +86,7 @@ public final class PosteaMigration extends VersionedStackTransformer {
         OverrideSubstitutions substitutions = ShapeRegistry.instance().overrideSubstitutions();
         if (!remap.isEmpty() || !substitutions.isEmpty()) {
             IntSet blocks = blockIds();
-            ctx.forEachBlock((x, y, z, id, meta) -> {
-                if (!blocks.contains(id)) return;
+            ctx.forEachBlock(blocks::contains, (x, y, z, id, meta) -> {
                 int result = remap.getOrDefault(meta, meta);
                 if (result == MaterialIdTransitions.DELETE) {
                     ctx.setBlock(x, y, z, 0, 0);
